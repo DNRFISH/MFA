@@ -631,6 +631,7 @@ server <- function(input, output, session) {
     req(db)
     tryCatch({
       counties <- dplyr::tbl(db, "County") %>%
+        dplyr::filter(StateId == 8020)%>%
         dplyr::distinct(CountyName) %>%
         dplyr::collect() %>%
         dplyr::pull(CountyName)
