@@ -354,7 +354,7 @@ ui <- navbarPage(
                           actionButton("query", "Run query", class = "btn-primary", width = "100%"),
                           actionButton("reset_query", "Reset query", width = "100%"),
                           br(), br(),
-                          h4("Surveys selected"),
+                          h4("Survey Ids selected"),
                           uiOutput("basket_summary"),
                           actionButton("clear_selection", "Clear selection"),
                           br(), br(),
