@@ -416,13 +416,34 @@ ui <- navbarPage(
                           conditionalPanel("input.analysis == 'CPUE_byGear' || input.analysis == 'lengthFreqByEffort' || input.analysis == 'ageLengthSummary'",
                                            selectInput("output_type", "Output", c("Table", "Figure", "RawData"))
                           ),
-                          conditionalPanel("input.analysis == 'catchSummary'",
-                                           checkboxInput("custom_legal", "Specify a minimum legal size", FALSE),
-                                           conditionalPanel("input.custom_legal",
-                                                            textInput("legal_species", "Species", placeholder = "e.g., Walleye"),
-                                                            numericInput("legal_size", "Minimum size (inches)", value = NA, min = 0, step = 0.5),
-                                                            p(class = "mfa-note", "Only minimum size limits are supported. More complex legal-size summaries must be completed manually outside MFA.")
-                                           )
+                          conditionalPanel(
+                            "input.analysis == 'catchSummary'",
+                            checkboxInput(
+                              "custom_legal",
+                              "Specify special minimum legal sizes",
+                              FALSE
+                            ),
+                            conditionalPanel(
+                              "input.custom_legal",
+                              selectizeInput(
+                                "legal_species",
+                                "Species",
+                                choices = NULL,
+                                multiple = TRUE,
+                                options = list(
+                                  placeholder = "Select species to override",
+                                  plugins = list("remove_button")
+                                )
+                              ),
+                              uiOutput("legal_size_inputs"),
+                              p(
+                                class = "mfa-note",
+                                "Species not selected retain their default minimum sizes."
+                              ),
+                              p(class = "mfa-note",
+                                "Only minimum size limits are supported. More complex legal-size summaries must be completed manually outside MFA."
+                              )
+                            )
                           ),
                           actionButton("run_analysis", "Run analysis", class = "btn-primary", width = "100%"),
                           br(), br(),
@@ -668,6 +689,12 @@ server <- function(input, output, session) {
     if (is.null(db) || !length(ids)) {
       updateSelectizeInput(session, "effort_species_filter", choices = character(0),
                            selected = character(0), server = TRUE)
+      updateSelectizeInput(
+        session, "legal_species",
+        choices = character(0),
+        selected = character(0),
+        server = TRUE
+      )
       return()
     }
     tryCatch({
@@ -702,6 +729,15 @@ server <- function(input, output, session) {
       updateSelectizeInput(session, "effort_species_filter",
                            choices = selected_species,
                            selected = intersect(wanted, selected_species), server = TRUE)
+      updateSelectizeInput(
+        session, "legal_species",
+        choices = selected_species,
+        selected = intersect(
+          isolate(input$legal_species),
+          selected_species
+        ),
+        server = TRUE
+      )
       pending_browse_species(NULL)
     }, error = function(e) {
       showNotification(paste("Could not load species for selected surveys:",
@@ -1051,13 +1087,7 @@ server <- function(input, output, session) {
                       c("Table"))
     updateSelectInput(session, "output_type", choices = choices, selected = "Table")
   })
-  
-  observeEvent(list(input$custom_legal, input$legal_species, input$legal_size), {
-    analysis_result(NULL)
-    analysis_kind(NULL)
-    analysis_error("")
-  }, ignoreInit = TRUE)
-  
+
   # Effort-based MFA functions query additional tables by module/survey,
   # so the species filter must also be applied to their final outputs.
   filter_analysis_species <- function(result, species) {
@@ -1076,7 +1106,37 @@ server <- function(input, output, session) {
     if (!nrow(result)) stop("No results for the selected species.")
     result
   }
-
+  
+  #Display species that got selected for a special legal size
+  # Generate a unique input ID for each species
+  legal_size_id <- function(species) {
+    paste0("legal_size_", URLencode(species, reserved = TRUE))
+  }
+  
+  # Generate a minimum size input for each selected species
+  output$legal_size_inputs <- renderUI({
+    
+    species <- input$legal_species
+    
+    if (!length(species)) return(NULL)
+    
+    tagList(lapply(species, function(sp) {
+      
+      id <- legal_size_id(sp)
+      
+      # Retain previously entered sizes when adding or removing species
+      current_size <- isolate(input[[id]])
+      
+      numericInput(
+        inputId = id,
+        label = paste0(sp, " - minimum size (inches)"),
+        value = if (is.null(current_size)) NA_real_ else current_size,
+        min = 0,
+        step = 0.1,
+        width = "100%"
+      )
+    }))
+  })
   observeEvent(input$run_analysis, {
     if (!length(selected_ids())) {
       showNotification("No surveys loaded. Go to Browse Surveys, run a query, and add at least one survey before running an analysis.",
@@ -1099,29 +1159,59 @@ server <- function(input, output, session) {
         filters <- active_filters()
         needs_effort <- method %in% c("lengthFreqByEffort", "RSD", "ageLengthSummary")
         db <- con()
+        
         legal_override <- NULL
+        
         if (identical(method, "catchSummary") && isTRUE(input$custom_legal)) {
-          species <- trimws(input$legal_species)
-          size <- input$legal_size
-          if (!nzchar(species)) stop("Enter a species for the minimum legal size override.")
-          if (is.null(size) || length(size) != 1 || !is.finite(size) || size < 0)
-            stop("Enter a valid minimum legal size in inches.")
-          legal_override <- stats::setNames(as.numeric(size), species)
+          
+          species <- input$legal_species
+          
+          if (!length(species)) {
+            stop("Select at least one species for a minimum legal size override.")
+          }
+          
+          # Retrieve the minimum size associated with each species
+          sizes <- vapply(species, function(sp) {
+            
+            size <- input[[legal_size_id(sp)]]
+            
+            if (is.null(size) || length(size) != 1 ||
+                !is.finite(size) || size < 0) {
+              stop(paste0(
+                "Enter a valid minimum legal size for ", sp, "."
+              ))
+            }
+            
+            as.numeric(size)
+            
+          }, numeric(1))
+          
+          # Create named numeric vector of special legal sizes
+          legal_override <- stats::setNames(sizes, species)
         }
+        
         # A legal-size override changes N_legal in FISH_query's catch output,
         # so it must be included in the query cache key and the query rerun.
         source <- fetch_data(db, if (needs_effort) "Efforts" else "Catch",
                              ids = ids, purpose = purpose,
                              gear = filters$gear, species = filters$species,
                              legal_sizes = legal_override)
+        
+        # Verify that all specified species occur in the returned catch data
         if (!is.null(legal_override)) {
-          # FISH_query matches overrides to the exact FISHub Species name.
-          # Do not silently present default-size results if the name differs.
-          matched <- any(!is.na(source$data$Species) &
-                           source$data$Species == names(legal_override))
-          if (!matched) {
-            stop(paste0("The legal-size species '", names(legal_override),
-                        "' was not found in the returned catch data. Check the exact species name and active species filter."))
+          
+          missing_species <- setdiff(
+            names(legal_override),
+            unique(source$data$Species)
+          )
+          
+          if (length(missing_species)) {
+            stop(paste0(
+              "The following legal-size species were not found ",
+              "in the returned catch data: ",
+              paste(missing_species, collapse = ", "),
+              ". Check the exact species names and active species filters."
+            ))
           }
         }
         incProgress(.5)
