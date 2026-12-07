@@ -60,6 +60,20 @@ test_that("FISH_query applies individual filters", {
   expect_gt(nrow(result), 0)
   expect_true(all(result$Year == 2024))
   
+  result <- withCallingHandlers(
+    FISH_query(con,QueryType = "Survey",FiscalYear = "2024/25"),
+    warning = function(w) {
+      if (grepl(
+        "DO NOT USE as part of S&T surveys|DO NOT USE THESE DATA UNTIL VERIFIED",
+        conditionMessage(w)
+      )) {
+        invokeRestart("muffleWarning")
+      }
+    }
+  )
+  expect_gt(nrow(result), 0)
+  expect_true(all(result$FiscalYear == "2024/25"))
+  
   result <- FISH_query(con,QueryType = "Survey",WaterBodyName = "orion")
   expect_gt(nrow(result), 0)
   expect_true(all(result$WaterBodyName == "Lake Orion"))

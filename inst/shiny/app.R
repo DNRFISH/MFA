@@ -347,7 +347,28 @@ ui <- navbarPage(
                           textInput("survey_id", "Survey ID(s)", placeholder = "Comma-separated"),
                           selectInput("category", "Survey category", categories, multiple = TRUE),
                           selectInput("purpose", "Survey purpose", purposes, multiple = TRUE),
+                          selectInput(
+                            "survey_protocol",
+                            "Survey protocol",
+                            choices = c(
+                              "Single Pass",
+                              "Status and Trends",
+                              "Northern Pike Population Estimate"
+                            ),
+                            selected = NULL,
+                            multiple = TRUE
+                          ),
                           textInput("year", "Year(s)", placeholder = "e.g., 2010, 2020:2025"),
+                          selectizeInput(
+                            "fiscal_year",
+                            "Fiscal year(s)",
+                            choices = NULL,
+                            multiple = TRUE,
+                            options = list(
+                              placeholder = "All fiscal years; type to search",
+                              plugins = list("remove_button")
+                            )
+                          ),
                           selectInput("gear", "Gear type", gears, multiple = TRUE),
                           selectizeInput("species", "Species", choices = NULL, multiple = TRUE,
                                          options = list(placeholder = "All species; type to search")),
@@ -664,6 +685,46 @@ server <- function(input, output, session) {
                        type = "error", duration = NULL)
     })
   })
+  
+  # Populate fiscal year choices from available survey data
+  observeEvent(con(), {
+    db <- con()
+    req(db)
+    
+    tryCatch({
+      
+      fiscal_years <- dplyr::tbl(db, "FiscalYear") %>%
+        dplyr::filter(!is.na(FiscalYearName)) %>%
+        dplyr::distinct(FiscalYearName) %>%
+        dplyr::collect() %>%
+        dplyr::pull(FiscalYearName)
+      
+      # Clean and sort fiscal year names
+      fiscal_years <- trimws(fiscal_years)
+      
+      fiscal_years <- sort(
+        unique(fiscal_years[nzchar(fiscal_years)]),
+        decreasing = TRUE
+      )
+      
+      updateSelectizeInput(
+        session,
+        "fiscal_year",
+        choices = fiscal_years,
+        selected = isolate(input$fiscal_year),
+        server = TRUE
+      )
+      
+    }, error = function(e) {
+      
+      showNotification(
+        paste("Could not load fiscal years:", conditionMessage(e)),
+        type = "error",
+        duration = NULL
+      )
+      
+    })
+  })
 
   # All species for survey discovery; species actually recorded in the
   # selected surveys for effort/catch filtering. Read directly from FISHub
@@ -862,7 +923,9 @@ server <- function(input, output, session) {
                    SurveyId = parse_csv(input$survey_id, TRUE),
                    SurveyCategory = if (length(input$category)) input$category else NULL,
                    SurveyPurpose = if (length(input$purpose)) input$purpose else NULL,
+                   SurveyProtocol = if (length(input$survey_protocol)) input$survey_protocol else NULL,
                    Year = parse_years(input$year),
+                   FiscalYear = if (length(input$fiscal_year)) input$fiscal_year else NULL,
                    GearType = if (length(input$gear)) input$gear else NULL,
                    Species = if (length(input$species)) input$species else NULL)
       result <- capture_mfa(do.call(MFA::FISH_query, args))
@@ -986,7 +1049,7 @@ server <- function(input, output, session) {
     updateTextInput(session, "survey_id", value = "")
     updateTextInput(session, "year", value = "")
     updateSelectizeInput(session, "species", selected = character(0))
-    for (id in c("fmu", "water_type", "category", "purpose", "gear"))
+    for (id in c("fmu", "water_type", "category", "purpose","survey_protocol","fiscal_year","gear"))
       updateSelectInput(session, id, selected = character(0))
     queried(NULL)
   })

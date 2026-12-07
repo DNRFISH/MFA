@@ -61,10 +61,20 @@
 #'   `"Regulations Evaluation"`, `"Research Project"`, `"Research Section Study"`, 
 #'   `"Special Study"`, `"Species Evaluation"`, `"Status & Trends"`, `"Stocking Evaluation"`. 
 #'   If `NULL`, surveys of all purposes are included.
+#'   
+#' @param SurveyProtocol Character vector specifying one or more survey
+#'   protocols to include in the query. Values must match the survey protocols
+#'   in FISHub. Must be one of `"Single Pass"`,`"Status and Trends"`, or `"Northern Pike Population Estimate"`. 
+#'   If `NULL`, surveys of all purposes are included. Note: not all surveys in FISHub have a specified protocol.
+#'   For missing surveys, first check whether the SurveyProtocol is listed in FISHub.
 #'
 #' @param Year Numeric vector specifying one or more years to include in
 #'   the query. The year is determined from `SurveyBeginTimestamp`. If
 #'   `NULL`, surveys from all years are included, subject to the other
+#'   filters.
+#'   
+#' @param FiscalYear Character vector specifying one or more fiscal years to include in
+#'   the query (e.g., `"2025/26"`). If `NULL`, surveys from all years are included, subject to the other
 #'   filters.
 #'
 #' @param GearType Character vector specifying one or more gear types to
@@ -181,7 +191,7 @@
 #' DBI::dbDisconnect(con)
 #' }
 #' 
-#' @importFrom dplyr tbl filter select distinct left_join rename inner_join full_join collect compute '%>%' semi_join
+#' @importFrom dplyr tbl filter select distinct left_join rename inner_join full_join collect compute semi_join
 #' @importFrom lubridate year
 #' @importFrom rlang .data .env
 #' 
@@ -198,7 +208,9 @@ FISH_query <- function(con,
                        SurveyId=NULL,
                        SurveyCategory=NULL,
                        SurveyPurpose=NULL,
+                       SurveyProtocol=NULL,
                        Year=NULL,
+                       FiscalYear=NULL,
                        GearType=NULL,
                        Species=NULL,
                        Special_Legal_Sizes = NULL) {
@@ -211,12 +223,12 @@ FISH_query <- function(con,
   
   # --- Begin query ---
   #WaterBody
-  WaterBody<-tbl(con, "WaterBody") %>%
-    filter(IsActive==TRUE)%>% #filter out inactive rows to avoid duplicates Issue #1
-    left_join(tbl(con, "EntityOrganizationalUnit")%>%select(EntityOrganizationalUnitId,UnitReportId),by = "EntityOrganizationalUnitId")%>%
-    left_join(tbl(con, "Water")%>%select(WaterId,WaterTypeId),by = "WaterId")%>%
-    left_join(tbl(con, "WaterType")%>%select(WaterTypeId,Name),by = "WaterTypeId")%>%
-    left_join(tbl(con, "County")%>%select(CountyId,CountyName),by = "CountyId")%>%
+  WaterBody<-tbl(con, "WaterBody") |>
+    filter(IsActive==TRUE)|> #filter out inactive rows to avoid duplicates Issue #1
+    left_join(tbl(con, "EntityOrganizationalUnit")|>select(EntityOrganizationalUnitId,UnitReportId),by = "EntityOrganizationalUnitId")|>
+    left_join(tbl(con, "Water")|>select(WaterId,WaterTypeId),by = "WaterId")|>
+    left_join(tbl(con, "WaterType")|>select(WaterTypeId,Name),by = "WaterTypeId")|>
+    left_join(tbl(con, "County")|>select(CountyId,CountyName),by = "CountyId")|>
     mutate(
       FMU = case_when(
         UnitReportId == "NH  " ~ "NLH",
@@ -229,13 +241,13 @@ FISH_query <- function(con,
         UnitReportId == "WS  " ~ "LS",
         TRUE ~ UnitReportId
       )
-    )%>%
-    select(MDNRID,WaterBodyName,FMU,CountyName,Name)%>%
-    rename(WaterTypeAbbr=Name)%>%
+    )|>
+    select(MDNRID,WaterBodyName,FMU,CountyName,Name)|>
+    rename(WaterTypeAbbr=Name)|>
     distinct(MDNRID, WaterBodyName, .keep_all = TRUE)#*should we carry over old waterbody ID for unlocated ones?
   
   if(!is.null(MDNRID)){
-    WaterBody<-WaterBody%>%filter(.data$MDNRID %in% .env$MDNRID)
+    WaterBody<-WaterBody|>filter(.data$MDNRID %in% .env$MDNRID)
   }
   
   if (!is.null(WaterBodyName)) {
@@ -256,31 +268,35 @@ FISH_query <- function(con,
       patterns
     )
     
-    WaterBody <- WaterBody %>%
+    WaterBody <- WaterBody |>
       filter(!!combined)
   }
   
   if(!is.null(FMU)){
-    WaterBody<-WaterBody%>%filter(.data$FMU %in% .env$FMU)
+    WaterBody<-WaterBody|>filter(.data$FMU %in% .env$FMU)
   }
   if(!is.null(WaterTypeAbbr)){
-    WaterBody<-WaterBody%>%filter(.data$WaterTypeAbbr %in% .env$WaterTypeAbbr)
+    WaterBody<-WaterBody|>filter(.data$WaterTypeAbbr %in% .env$WaterTypeAbbr)
   }
   
   #Survey, SurveyCategory, and SurveyStatus ID
   #note differences between front end and back end labels
   #Survey Purpose (backend) = Survey Category (frontend)
   #Survey Secondary Purpose (backend) = Survey Purpose (frontend)
-  Survey<-tbl(con, "Survey")%>%
-    left_join(tbl(con, "Site")%>%select(SiteName,SiteId),by = "SiteId")%>%
-    left_join(tbl(con, "SurveyPurpose")%>%select(SurveyPurposeId,Descriptions),by = "SurveyPurposeId")%>%
-    rename(SurveyCategory=Descriptions)%>%
-    left_join(tbl(con, "SurveySecondaryPurpose")%>%select(SurveySecondaryPurposeId,Descriptions),by = "SurveySecondaryPurposeId")%>%
-    rename(SurveyPurpose=Descriptions)%>%
-    left_join(tbl(con, "SurveyStatus")%>%select(SurveyStatusId,Descriptions),by = "SurveyStatusId")%>%
-    rename(SurveyStatus=Descriptions)%>%
-    mutate(Year=lubridate::year(SurveyBeginTimestamp))%>%
-    select(SurveyId,MDNRID,SiteName,SurveyCategory,SurveyPurpose,SurveyStatus,Year,SurveyBeginTimestamp,FixedOrRandom,SurveyPurposeDescription)
+  Survey<-tbl(con, "Survey")|>
+    left_join(tbl(con, "Site")|>select(SiteName,SiteId),by = "SiteId")|>
+    left_join(tbl(con, "SurveyPurpose")|>select(SurveyPurposeId,Descriptions),by = "SurveyPurposeId")|>
+    rename(SurveyCategory=Descriptions)|>
+    left_join(tbl(con, "SurveySecondaryPurpose")|>select(SurveySecondaryPurposeId,Descriptions),by = "SurveySecondaryPurposeId")|>
+    rename(SurveyPurpose=Descriptions)|>
+    left_join(tbl(con, "SurveyStatus")|>select(SurveyStatusId,Descriptions),by = "SurveyStatusId")|>
+    rename(SurveyStatus=Descriptions)|>
+    mutate(Year=lubridate::year(SurveyBeginTimestamp))|>
+    left_join(tbl(con, "FiscalYear")|>select(FiscalYearId,FiscalYearName),by = "FiscalYearId")|>
+    rename(FiscalYear=FiscalYearName)|>
+    left_join(tbl(con, "SurveyProtocol")|>select(SurveyProtocolId,Name),by = "SurveyProtocolId")|>
+    rename(SurveyProtocol=Name)|>
+    select(SurveyId,MDNRID,SiteName,SurveyCategory,SurveyPurpose,SurveyStatus,Year,FiscalYear,SurveyBeginTimestamp,SurveyProtocol,FixedOrRandom,SurveyPurposeDescription)
   
   if (!is.null(SiteName)) {
     
@@ -300,12 +316,12 @@ FISH_query <- function(con,
       patterns
     )
     
-    Survey <- Survey %>%
+    Survey <- Survey |>
       filter(!!combined)
   }
   
   if(!is.null(SurveyId)){
-      Survey<-Survey%>%filter(.data$SurveyId %in% .env$SurveyId)
+      Survey<-Survey|>filter(.data$SurveyId %in% .env$SurveyId)
     }
   if(!is.null(SurveyCategory)){
     if(!any(SurveyCategory%in%c("Creel Census", "Discretionary Survey", "Fish Community", "General Survey", 
@@ -317,7 +333,7 @@ FISH_query <- function(con,
       Management Evaluation, Population Estimate,Population Reduction, Recruitment Evaluation, Recruitment v Evaluation,
       Research Project, Special Study, Species Evaluation, Status & Trends,Stocking Evaluation")
     }
-    Survey<-Survey%>%filter(.data$SurveyCategory %in% .env$SurveyCategory)
+    Survey<-Survey|>filter(.data$SurveyCategory %in% .env$SurveyCategory)
   }
   if(!is.null(SurveyPurpose)){
     if(!any(SurveyPurpose%in%c("Creel Survey", "Fish Community", "Fish Kill Investigation", 
@@ -330,28 +346,41 @@ FISH_query <- function(con,
       Regulations Evaluation, Research Project, Research Section Study, 
       Special Study, Species Evaluation, Status & Trends, Stocking Evaluation")
     }
-    Survey<-Survey%>%filter(.data$SurveyPurpose %in% .env$SurveyPurpose)
+    Survey<-Survey|>filter(.data$SurveyPurpose %in% .env$SurveyPurpose)
+  }
+  
+  if(!is.null(SurveyProtocol)){
+    if(!any(SurveyProtocol%in%c("Single Pass","Status and Trends", "Northern Pike Population Estimate"))){
+      stop("Invalid SurveyProtocol Must be one of: Single Pass,Status and Trends, or Northern Pike Population Estimate")
+    }
+    Survey<-Survey|>filter(.data$SurveyProtocol %in% .env$SurveyProtocol)
   }
   if(!is.null(Year)){
-    Survey<-Survey%>%filter(.data$Year %in% .env$Year)
+    Survey<-Survey|>filter(.data$Year %in% .env$Year)
+  }
+  
+  if(!is.null(FiscalYear)){
+    Survey<-Survey|>
+      mutate(FiscalYear=trimws(FiscalYear)) |> 
+      filter(.data$FiscalYear %in% .env$FiscalYear)
   }
   
   #join survey and waterbody data
-  surveyDat<-WaterBody%>%
+  surveyDat<-WaterBody|>
     inner_join(Survey,by="MDNRID")
   
   #query and export data as needed based on filters and query type
   if (QueryType=="Survey"&&is.null(Species)&&is.null(GearType)) {
     #if it's a survey query and doesn't need catch/effort filters, create output data here
-    outDat<-surveyDat%>%collect()
+    outDat<-surveyDat|>collect()
   }else{
     #read in effort data
     #SurveyEffort, SurveyEffortDetail and, Gear (issue #9)
-    Effort<-tbl(con, "SurveyEffort") %>%
-      select(SurveyId,SurveyEffortId,SurveyEffortKey,ModuleId)%>%
-      left_join(tbl(con, "SurveyEffortDetail"),by="SurveyEffortId")%>%
-      left_join(tbl(con, "Gear") %>%select(GearId, GearType),by="GearId")%>%
-      mutate(GearType=trimws(GearType))%>%
+    Effort<-tbl(con, "SurveyEffort") |>
+      select(SurveyId,SurveyEffortId,SurveyEffortKey,ModuleId)|>
+      left_join(tbl(con, "SurveyEffortDetail"),by="SurveyEffortId")|>
+      left_join(tbl(con, "Gear") |>select(GearId, GearType),by="GearId")|>
+      mutate(GearType=trimws(GearType))|>
       select(SurveyId,SurveyEffortId,SurveyEffortKey,ModuleId,BeginningEffortTimestamp, EndingEffortTimestamp, GearType,EffortNumberofGearUsed, EffortTotalQuantity, 
              EffortTotalMeasurement, EffortAlternateQuantity, EffortAlternateMeasurement)
     
@@ -362,30 +391,30 @@ FISH_query <- function(con,
                         "TRAPNET", "TRAWL", "VGNET"))){
         stop("GearType must be one of ANGLING,BACKSHK,BOOMSHK,Envelop,EXPGNET,GLGNET,LMFYKE,LIMNO,MNWTRAP,OTHER,PhotoPt,PLNKNET,SEINE,SETHKS,SMFYKE,SRGNET,STRMSHK,TOXSAM,TRAPNET,TRAWL,VGNET")
       }
-      Effort<-Effort%>%filter(.data$GearType %in% .env$GearType)
+      Effort<-Effort|>filter(.data$GearType %in% .env$GearType)
     }
     
     #join survey and effort data
-    surveyEffortDat<-suppressMessages(surveyDat%>%
-                                        left_join(Effort,by="SurveyId")%>%
+    surveyEffortDat<-suppressMessages(surveyDat|>
+                                        left_join(Effort,by="SurveyId")|>
                                         dplyr::compute())
     
     # Survey query without Species filter
     if (QueryType == "Survey" && is.null(Species)) {
       
-      matchingSurveys <- surveyEffortDat %>%
-        filter(!is.na(GearType)) %>%
+      matchingSurveys <- surveyEffortDat |>
+        filter(!is.na(GearType)) |>
         distinct(SurveyId)
       
-      outDat <- surveyDat %>%
-        inner_join(matchingSurveys, by = "SurveyId") %>%
-        collect() %>%
+      outDat <- surveyDat |>
+        inner_join(matchingSurveys, by = "SurveyId") |>
+        collect() |>
         distinct()
     }
     # Efforts query without Species filter
     if (QueryType == "Efforts" && is.null(Species)) {
-      outDat<-surveyEffortDat %>%
-        collect() %>%
+      outDat<-surveyEffortDat |>
+        collect() |>
         distinct()
     }
     # Retrieve catch data if needed
@@ -396,12 +425,12 @@ FISH_query <- function(con,
         con,
         surveyEffortDat,
         Special_Legal_Sizes = Special_Legal_Sizes
-      ) %>%
+      ) |>
         collect()
       
       # Filter catch data for Survey and Efforts queries
       if (!is.null(Species)) {
-        speciesDat <- catchDat %>%
+        speciesDat <- catchDat |>
           filter(.data$Species %in% .env$Species)
         
         message(
@@ -411,41 +440,41 @@ FISH_query <- function(con,
       
       # Survey query
       if (QueryType == "Survey") {
-        speciesSurveys <- speciesDat %>%
+        speciesSurveys <- speciesDat |>
           distinct(SurveyId)
         
-        outDat <- surveyDat %>%
-          collect() %>%
-          inner_join(speciesSurveys, by = "SurveyId") %>%
+        outDat <- surveyDat |>
+          collect() |>
+          inner_join(speciesSurveys, by = "SurveyId") |>
           distinct()
       }
       
       # Efforts query
       if (QueryType == "Efforts") {
-        speciesEfforts <- speciesDat %>%
+        speciesEfforts <- speciesDat |>
           distinct(SurveyId, ModuleId)
         
-        outDat <- surveyEffortDat %>%
-          collect() %>%
+        outDat <- surveyEffortDat |>
+          collect() |>
           inner_join(
             speciesEfforts,
             by = c("SurveyId", "ModuleId")
-          ) %>%
+          ) |>
           distinct()
       }
       
       # Catch query
       if (QueryType == "Catch") {
-        outDat <- surveyEffortDat %>%
-          collect() %>%
+        outDat <- surveyEffortDat |>
+          collect() |>
           full_join(catchDat, by = c("SurveyId", "ModuleId"))
         
         if (!is.null(Species)) {
-          outDat <- outDat %>%
+          outDat <- outDat |>
             filter(.data$Species %in% .env$Species)
         }
         
-        outDat <- outDat %>%
+        outDat <- outDat |>
           filter(is.na(GearType)|trimws(GearType) != "LIMNO")
         
         if (0 %in% outDat$TotalNumberCaught) {
@@ -463,7 +492,7 @@ FISH_query <- function(con,
   ###look for catch discrepancies (see issue #17)
   ##############################################################################
   if(QueryType=="Survey"){
-    catchDiscrepancy <- outDat %>%
+    catchDiscrepancy <- outDat |>
       dplyr::semi_join(
         Catch_discrepancies,
       by = c("SurveyId"))
@@ -479,20 +508,20 @@ FISH_query <- function(con,
       }
 
     }else{
-      catchDiscrepancy <- outDat %>%
+      catchDiscrepancy <- outDat |>
         dplyr::semi_join(
           Catch_discrepancies,
           by = c("SurveyId","SurveyEffortKey")
-          )%>%
-        select(SurveyId,SurveyEffortKey)%>%
+          )|>
+        select(SurveyId,SurveyEffortKey)|>
         unique()
 
         if (nrow(catchDiscrepancy) > 0) {
           warning(
             "DO NOT USE THESE DATA UNTIL VERIFIED!!!",
             "\n\nThe following SurveyID-SurveyEffortKey combinations were identified with catch discrepancies: \n\n",
-            catchDiscrepancy %>%
-              arrange(SurveyId, SurveyEffortKey) %>%
+            catchDiscrepancy |>
+              arrange(SurveyId, SurveyEffortKey) |>
               with(paste(paste(SurveyId, SurveyEffortKey, sep = "-"), collapse = ", ")),
             "\n\nSee data(Catch_discrepancies) for reference. Contact MFA team for more information.",
             "\n\nWARNED YOU HAVE BEEN"
@@ -511,8 +540,8 @@ FISH_query <- function(con,
   #if it's a survey query, just print the warning; no catch/effort data exported yet, so not an issue
   if(QueryType=="Survey"){
     #flag surveys
-    SnT_extraEfforts_Surveys <- outDat %>%
-      mutate(SurveyId=SurveyId)%>%
+    SnT_extraEfforts_Surveys <- outDat |>
+      mutate(SurveyId=SurveyId)|>
       dplyr::semi_join(
         Status_and_Trends_extra_efforts,
         by = c("SurveyId"))
@@ -527,34 +556,34 @@ FISH_query <- function(con,
       }
   }else{
     #get extra survey-effort keys
-    SnT_extraEfforts <- outDat %>%
-      mutate(SurveyId=SurveyId)%>%
+    SnT_extraEfforts <- outDat |>
+      mutate(SurveyId=SurveyId)|>
       dplyr::semi_join(
         Status_and_Trends_extra_efforts,
         by = c("SurveyId","SurveyEffortKey") #didn't both with species since the codes are slightly different
-      )%>%
-      select(SurveyId,SurveyEffortKey)%>%
+      )|>
+      select(SurveyId,SurveyEffortKey)|>
       unique()
 
     if (nrow(SnT_extraEfforts) > 0) {
       #if it's a S&T survey, filter out the extra surveys and print a warning
       if(isTRUE(SurveyCategory == "Status & Trends") ||
          isTRUE(SurveyPurpose == "Status & Trends")){
-          outDat<-outDat %>%
-            mutate(SurveyId=SurveyId)%>%
+          outDat<-outDat |>
+            mutate(SurveyId=SurveyId)|>
             dplyr::anti_join(
               Status_and_Trends_extra_efforts,
               by = c("SurveyId","SurveyEffortKey") #didn't both with species since the codes are slightly different
             )
           warning("Extra efforts removed from query: ",
-                  SnT_extraEfforts %>%
-                    arrange(SurveyId, SurveyEffortKey) %>%
+                  SnT_extraEfforts |>
+                    arrange(SurveyId, SurveyEffortKey) |>
                     with(paste(paste(SurveyId, SurveyEffortKey, sep = "-"), collapse = ", "))
                   )
       }else{
         warning("The following SurveyID-SurveyEffortKey combinations were identified as S&T surveys with extra (non S&T) efforts:\n\n",
-                SnT_extraEfforts %>%
-                  arrange(SurveyId, SurveyEffortKey) %>%
+                SnT_extraEfforts |>
+                  arrange(SurveyId, SurveyEffortKey) |>
                   with(paste(paste(SurveyId, SurveyEffortKey, sep = "-"), collapse = ", ")),
                 "\n\nDO NOT USE as part of S&T surveys. Use SurveyCategory='Status & Trends' to filter out.",
                 "\n\nWARNED YOU HAVE BEEN")

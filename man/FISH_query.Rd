@@ -15,7 +15,9 @@ FISH_query(
   SurveyId = NULL,
   SurveyCategory = NULL,
   SurveyPurpose = NULL,
+  SurveyProtocol = NULL,
   Year = NULL,
+  FiscalYear = NULL,
   GearType = NULL,
   Species = NULL,
   Special_Legal_Sizes = NULL
@@ -80,9 +82,18 @@ in FISHub. Must be one of \code{"Creel Survey"}, \code{"Fish Community"}, \code{
 \code{"Special Study"}, \code{"Species Evaluation"}, \code{"Status & Trends"}, \code{"Stocking Evaluation"}.
 If \code{NULL}, surveys of all purposes are included.}
 
+\item{SurveyProtocol}{Character vector specifying one or more survey
+protocols to include in the query. Values must match the survey protocols
+in FISHub. Must be one of \code{"Single Pass"},\code{"Status and Trends"}, or \code{"Northern Pike Population Estimate"}.
+If \code{NULL}, surveys of all purposes are included. Note: not all surveys in FISHub have a specified protocol.}
+
 \item{Year}{Numeric vector specifying one or more years to include in
 the query. The year is determined from \code{SurveyBeginTimestamp}. If
 \code{NULL}, surveys from all years are included, subject to the other
+filters.}
+
+\item{FiscalYear}{Numeric vector specifying one or more fiscal years to include in
+the query. If \code{NULL}, surveys from all years are included, subject to the other
 filters.}
 
 \item{GearType}{Character vector specifying one or more gear types to
