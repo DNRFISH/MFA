@@ -310,7 +310,7 @@ ui <- navbarPage(
                                                         create = TRUE, persist = FALSE, plugins = list("remove_button"))),
                           selectizeInput("county", "County", choices = NULL, multiple = TRUE,
                                          options = list(placeholder = "All counties; type to search")),
-                          textInput("mdnrid", "MDNRID(s)", placeholder = "Comma-separated"),
+                          textInput("mdnrid", "MDNRID(s)", placeholder = "Comma-separated; e.g., L7844, L1234"),
                           selectInput("water_type", "Water type", c("GL", "IL", "ISR"), multiple = TRUE),
                           selectizeInput("site_name", "Site name(s)", choices = NULL, multiple = TRUE,
                                          options = list(placeholder = "Search or type partial site names",
@@ -569,8 +569,7 @@ server <- function(input, output, session) {
     db <- con()
     req(db)
     water <- input$water
-    mdnrids <- tryCatch(parse_csv(input$mdnrid, numeric = TRUE),
-                        error = function(e) NULL)
+    mdnrids <- parse_csv(input$mdnrid)
     if (!length(water) && !length(mdnrids)) {
       updateSelectizeInput(session, "site_name",
                            choices = isolate(input$site_name),
@@ -771,7 +770,7 @@ server <- function(input, output, session) {
       return()
     }
     tryCatch({
-      mdnrids <- parse_csv(input$mdnrid, numeric = TRUE)
+      mdnrids <- parse_csv(input$mdnrid)
       # FISH_query already accepts MDNRID. Resolve county to active MDNRIDs
       # so this filter does not require a new CountyName argument in MFA.
       if (length(input$county)) {
