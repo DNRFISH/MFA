@@ -883,18 +883,30 @@ server <- function(input, output, session) {
   })
   output$survey_table <- renderDT({
     req(queried())
-    datatable(queried(), selection = list(mode = "multiple", selected = NULL),
-              filter = "top", 
-              extensions = "Scroller",
-              options = list(
-                paging = TRUE,
-                scrollX = TRUE,
-                scrollY = "500px",
-                scrollCollapse = TRUE,
-                scroller = TRUE,
-                deferRender = TRUE,
-                dom = "fti"
-              ))
+    
+    dat <- queried()
+    
+    # Adjust table height based on number of records
+    table_height <- paste0(
+      min(500, max(100, nrow(dat) * 40 + 25)),
+      "px"
+    )
+    
+    datatable(
+      dat,
+      selection = list(mode = "multiple", selected = NULL),
+      filter = "top",
+      extensions = "Scroller",
+      options = list(
+        paging = TRUE,
+        scrollX = TRUE,
+        scrollY = table_height,
+        scrollCollapse = FALSE,
+        scroller = TRUE,
+        deferRender = TRUE,
+        dom = "fti"
+      )
+    )
   }, server = TRUE)
   output$add_survey_buttons <- renderUI({
     dat <- queried()
@@ -1055,17 +1067,29 @@ server <- function(input, output, session) {
   })
   output$data_table <- renderDT({
     req(viewed_data())
-    datatable(viewed_data(), filter = "top", 
-              extensions = "Scroller",
-              options = list(
-                paging = TRUE,
-                scrollX = TRUE,
-                scrollY = "500px",
-                scrollCollapse = TRUE,
-                scroller = TRUE,
-                deferRender = TRUE,
-                dom = "fti"
-                ))
+    
+    dat <- viewed_data()
+    
+    # Adjust table height based on number of records
+    table_height <- paste0(
+      min(500, max(100, nrow(dat) * 40 + 25)),
+      "px"
+    )
+    
+    datatable(
+      dat,
+      filter = "top",
+      extensions = "Scroller",
+      options = list(
+        paging = TRUE,
+        scrollX = TRUE,
+        scrollY = table_height,
+        scrollCollapse = FALSE,
+        scroller = TRUE,
+        deferRender = TRUE,
+        dom = "fti"
+      )
+    )
   }, server = TRUE)
   output$data_export_ui <- renderUI({
     if (is.null(viewed_data())) return(NULL)
@@ -1263,18 +1287,29 @@ server <- function(input, output, session) {
   })
   output$analysis_table <- renderDT({
     req(identical(analysis_kind(), "table"), analysis_result())
-    datatable(analysis_result(), 
-              extensions = "Scroller",
-              options = list(
-                paging = TRUE,
-                scrollX = TRUE,
-                scrollY = "500px",
-                scrollCollapse = TRUE,
-                scroller = TRUE,
-                deferRender = TRUE,
-                dom = "fti"
-                ), 
-              filter = "top")
+    
+    dat <- analysis_result()
+    
+    # Adjust table height based on number of records
+    table_height <- paste0(
+      min(500, max(100, nrow(dat) * 40 + 25)),
+      "px"
+    )
+    
+    datatable(
+      dat,
+      filter = "top",
+      extensions = "Scroller",
+      options = list(
+        paging = TRUE,
+        scrollX = TRUE,
+        scrollY = table_height,
+        scrollCollapse = FALSE,
+        scroller = TRUE,
+        deferRender = TRUE,
+        dom = "fti"
+      )
+    )
   })
   output$export_ui <- renderUI({
     if (!length(selected_ids())) return(p("Add surveys to enable exports."))
