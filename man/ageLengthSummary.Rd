@@ -48,7 +48,7 @@ envelope.}
 \item{Strain}{Species strain, when available.}
 \item{Age}{Age assigned to the fish based on the most frequently
 occurring age record.}
-\item{TotalLengthInInches}{Fish total length in inches.}
+\item{TotalLengthIN}{Fish total length in inches.}
 }
 
 If \code{OutputType = "Table"}, a data frame summarized by survey,
