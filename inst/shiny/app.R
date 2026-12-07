@@ -367,10 +367,9 @@ ui <- navbarPage(
                        h3("Explore FISHub surveys"),
                        p("Query surveys and add matching rows to your selection. Use Catch and Effort Data to filter and inspect effort or catch records."),
                        uiOutput("query_summary"),
-                       DTOutput("survey_table"),
-                       br(),
                        uiOutput("add_survey_buttons"),
-                       
+                       br(),
+                       DTOutput("survey_table")
              )
            )
   ),
@@ -848,7 +847,13 @@ server <- function(input, output, session) {
   output$survey_table <- renderDT({
     req(queried())
     datatable(queried(), selection = list(mode = "multiple", selected = NULL),
-              filter = "top", options = list(pageLength = 15, scrollX = TRUE))
+              filter = "top", 
+              options = list(
+                pageLength = 15,
+                scrollX = TRUE,
+                scrollY = "500px",
+                scrollCollapse = TRUE
+              ))
   }, server = TRUE)
   output$add_survey_buttons <- renderUI({
     dat <- queried()
@@ -1009,7 +1014,13 @@ server <- function(input, output, session) {
   })
   output$data_table <- renderDT({
     req(viewed_data())
-    datatable(viewed_data(), filter = "top", options = list(pageLength = 15, scrollX = TRUE))
+    datatable(viewed_data(), filter = "top", 
+              options = list(
+                pageLength = 15,
+                scrollX = TRUE,
+                scrollY = "500px",
+                scrollCollapse = TRUE
+                ))
   }, server = TRUE)
   output$data_export_ui <- renderUI({
     if (is.null(viewed_data())) return(NULL)
@@ -1153,7 +1164,14 @@ server <- function(input, output, session) {
   })
   output$analysis_table <- renderDT({
     req(identical(analysis_kind(), "table"), analysis_result())
-    datatable(analysis_result(), options = list(pageLength = 15, scrollX = TRUE), filter = "top")
+    datatable(analysis_result(), 
+              options = list(
+                pageLength = 15,
+                scrollX = TRUE,
+                scrollY = "500px",
+                scrollCollapse = TRUE
+                ), 
+              filter = "top")
   })
   output$export_ui <- renderUI({
     if (!length(selected_ids())) return(p("Add surveys to enable exports."))
