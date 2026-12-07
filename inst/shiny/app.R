@@ -849,11 +849,15 @@ server <- function(input, output, session) {
     req(queried())
     datatable(queried(), selection = list(mode = "multiple", selected = NULL),
               filter = "top", 
+              extensions = "Scroller",
               options = list(
-                pageLength = 15,
+                paging = TRUE,
                 scrollX = TRUE,
                 scrollY = "500px",
-                scrollCollapse = TRUE
+                scrollCollapse = TRUE,
+                scroller = TRUE,
+                deferRender = TRUE,
+                dom = "fti"
               ))
   }, server = TRUE)
   output$add_survey_buttons <- renderUI({
@@ -1016,11 +1020,15 @@ server <- function(input, output, session) {
   output$data_table <- renderDT({
     req(viewed_data())
     datatable(viewed_data(), filter = "top", 
+              extensions = "Scroller",
               options = list(
-                pageLength = 15,
+                paging = TRUE,
                 scrollX = TRUE,
                 scrollY = "500px",
-                scrollCollapse = TRUE
+                scrollCollapse = TRUE,
+                scroller = TRUE,
+                deferRender = TRUE,
+                dom = "fti"
                 ))
   }, server = TRUE)
   output$data_export_ui <- renderUI({
@@ -1166,11 +1174,15 @@ server <- function(input, output, session) {
   output$analysis_table <- renderDT({
     req(identical(analysis_kind(), "table"), analysis_result())
     datatable(analysis_result(), 
+              extensions = "Scroller",
               options = list(
-                pageLength = 15,
+                paging = TRUE,
                 scrollX = TRUE,
                 scrollY = "500px",
-                scrollCollapse = TRUE
+                scrollCollapse = TRUE,
+                scroller = TRUE,
+                deferRender = TRUE,
+                dom = "fti"
                 ), 
               filter = "top")
   })
