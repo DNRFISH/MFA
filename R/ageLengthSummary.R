@@ -60,7 +60,7 @@
 #'   \item{Strain}{Species strain, when available.}
 #'   \item{Age}{Age assigned to the fish based on the most frequently
 #'     occurring age record.}
-#'   \item{TotalLengthInInches}{Fish total length in inches.}
+#'   \item{TotalLengthIN}{Fish total length in inches.}
 #' }
 #'
 #' If \code{OutputType = "Table"}, a data frame summarized by survey,
@@ -219,7 +219,7 @@ ageLengthSummary<-function(con,effortData,OutputType="Table"){
     collect()%>%
     group_by(SurveyId, EnvelopeSerialNumber) %>%
     summarize(
-      n_lengths = n_distinct(TotalLengthInInches, na.rm = TRUE),
+      n_lengths = n_distinct(TotalLengthEntered, na.rm = TRUE),
       .groups = "drop"
     )%>%
     filter(n_lengths>1)
@@ -228,23 +228,28 @@ ageLengthSummary<-function(con,effortData,OutputType="Table"){
     stop(paste0("ERROR: Inconsistent lengths detected. Check age/length data."))
   }
   
-  #query data; currently set up to do mode by SurveyId,EnvelopeSerialNumber,Species,Strain,and TotalLengthInInches
+  #query data; currently set up to do mode by SurveyId,EnvelopeSerialNumber,Species,Strain,and TotalLengthEntered 
   #circle back to this once we confirm the age data (#8)
   scaleEnvelope <- tbl(con, "ModuleDataScaleEnvelope") %>%
     filter(SurveyId %in% !!SurveyIds) %>% 
-    filter(!is.na(TotalLengthInInches))%>% #do we want to filter these? revist after age data confirmation
-    select(SurveyId,ModuleDataId,EnvelopeSerialNumber,SpeciesStrainId,TotalLengthInInches,AgeClassId)%>%
+    mutate(
+      TotalLengthIN = case_when(
+        tolower(TotalLengthEnteredScale) == "mm" ~ TotalLengthInInches,
+        TRUE ~ TotalLengthEntered
+      )
+    )%>%
+    select(SurveyId,ModuleDataId,EnvelopeSerialNumber,SpeciesStrainId,TotalLengthIN,AgeClassId)%>%
     left_join(tbl(con, "AgeClass")%>%
                 select(AgeClassId,Descriptions),by = "AgeClassId")%>%
     left_join(tbl(con, "ModuleData") %>%
                 select(ModuleId,ModuleDataId),by = "ModuleDataId")%>%
     left_join(tbl(con, "SpeciesStrain") %>%
                 select(SpeciesStrainId,Species,Strain),by = "SpeciesStrainId")%>%
-    group_by(SurveyId,EnvelopeSerialNumber,Species,Strain,TotalLengthInInches,Descriptions)%>%
+    group_by(SurveyId,EnvelopeSerialNumber,Species,Strain,TotalLengthIN,Descriptions)%>%
     summarize(n = n(), .groups = "drop") %>%
-    group_by(SurveyId,EnvelopeSerialNumber,Species,Strain,TotalLengthInInches)%>%
+    group_by(SurveyId,EnvelopeSerialNumber,Species,Strain,TotalLengthIN)%>%
     slice_max(n, n = 1, with_ties = FALSE) %>%
-    select(SurveyId,EnvelopeSerialNumber,Species,Strain,Age = Descriptions,TotalLengthInInches)%>%
+    select(SurveyId,EnvelopeSerialNumber,Species,Strain,Age = Descriptions,TotalLengthIN)%>%
     collect()
   
   if(OutputType=="RawData"){
@@ -255,11 +260,11 @@ ageLengthSummary<-function(con,effortData,OutputType="Table"){
   #Simple mean
   meanAgeDat<-scaleEnvelope%>%
     group_by(SurveyId,Species,Age)%>%
-    summarize(N=length(TotalLengthInInches),
-              Mean_Length=round(mean(TotalLengthInInches),2),
-              Min_length=min(TotalLengthInInches),
-              Max_Length=max(TotalLengthInInches),
-              SD_Length=round(sd(TotalLengthInInches),2),
+    summarize(N=length(TotalLengthIN),
+              Mean_Length=round(mean(TotalLengthIN),2),
+              Min_length=min(TotalLengthIN),
+              Max_Length=max(TotalLengthIN),
+              SD_Length=round(sd(TotalLengthIN),2),
               .groups = "drop")
   
   
@@ -289,10 +294,10 @@ ageLengthSummary<-function(con,effortData,OutputType="Table"){
       summarize(N.caught=sum(NumberCaughtUnmarked),.groups = "drop")#only use unmarked here to avoid double counting fish
       
     alk_prop<-scaleEnvelope%>%
-      mutate(InchGroup=floor(TotalLengthInInches))%>%
+      mutate(InchGroup=floor(TotalLengthIN))%>%
       group_by(SurveyId,Species,InchGroup,Age)%>%
       summarize(N.aged=dplyr::n(),
-                meanLength=mean(TotalLengthInInches),
+                meanLength=mean(TotalLengthIN),
                 .groups = "drop")%>%
       group_by(SurveyId, Species, InchGroup) %>%
       mutate(prop = N.aged / sum(N.aged)) %>%
