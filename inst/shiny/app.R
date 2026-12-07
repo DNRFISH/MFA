@@ -178,6 +178,35 @@ parse_csv <- function(x, numeric = FALSE) {
   x
 }
 
+#year function to help with year input
+parse_years <- function(x) {
+  parts <- parse_csv(x)
+  if (is.null(parts)) return(NULL)
+  
+  years <- unlist(lapply(parts, function(part) {
+    
+    # Single year
+    if (grepl("^[0-9]{4}$", part)) {
+      return(as.integer(part))
+    }
+    
+    # Range of years
+    if (grepl("^[0-9]{4}\\s*:\\s*[0-9]{4}$", part)) {
+      bounds <- as.integer(trimws(strsplit(part, ":")[[1]]))
+      
+      if (bounds[1] > bounds[2]) {
+        stop("Year ranges must be in ascending order.")
+      }
+      
+      return(seq(bounds[1], bounds[2]))
+    }
+    
+    stop("Enter years as individual values or ranges (e.g., 2020, 2022:2025).")
+  }))
+  
+  sort(unique(years))
+}
+
 ui <- navbarPage(
   title = "MFA | Fisheries Data",
   id = "page",
@@ -318,7 +347,7 @@ ui <- navbarPage(
                           textInput("survey_id", "Survey ID(s)", placeholder = "Comma-separated"),
                           selectInput("category", "Survey category", categories, multiple = TRUE),
                           selectInput("purpose", "Survey purpose", purposes, multiple = TRUE),
-                          textInput("year", "Year(s)", placeholder = "e.g., 2024, 2025"),
+                          textInput("year", "Year(s)", placeholder = "e.g., 2010, 2020:2025"),
                           selectInput("gear", "Gear type", gears, multiple = TRUE),
                           selectizeInput("species", "Species", choices = NULL, multiple = TRUE,
                                          options = list(placeholder = "All species; type to search")),
@@ -797,7 +826,7 @@ server <- function(input, output, session) {
                    SurveyId = parse_csv(input$survey_id, TRUE),
                    SurveyCategory = if (length(input$category)) input$category else NULL,
                    SurveyPurpose = if (length(input$purpose)) input$purpose else NULL,
-                   Year = parse_csv(input$year, TRUE),
+                   Year = parse_years(input$year),
                    GearType = if (length(input$gear)) input$gear else NULL,
                    Species = if (length(input$species)) input$species else NULL)
       result <- capture_mfa(do.call(MFA::FISH_query, args))
