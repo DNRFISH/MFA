@@ -85,15 +85,16 @@ If \code{NULL}, surveys of all purposes are included.}
 \item{SurveyProtocol}{Character vector specifying one or more survey
 protocols to include in the query. Values must match the survey protocols
 in FISHub. Must be one of \code{"Single Pass"},\code{"Status and Trends"}, or \code{"Northern Pike Population Estimate"}.
-If \code{NULL}, surveys of all purposes are included. Note: not all surveys in FISHub have a specified protocol.}
+If \code{NULL}, surveys of all purposes are included. Note: not all surveys in FISHub have a specified protocol.
+For missing surveys, first check whether the SurveyProtocol is listed in FISHub.}
 
 \item{Year}{Numeric vector specifying one or more years to include in
 the query. The year is determined from \code{SurveyBeginTimestamp}. If
 \code{NULL}, surveys from all years are included, subject to the other
 filters.}
 
-\item{FiscalYear}{Numeric vector specifying one or more fiscal years to include in
-the query. If \code{NULL}, surveys from all years are included, subject to the other
+\item{FiscalYear}{Character vector specifying one or more fiscal years to include in
+the query (e.g., \code{"2025/26"}). If \code{NULL}, surveys from all years are included, subject to the other
 filters.}
 
 \item{GearType}{Character vector specifying one or more gear types to
