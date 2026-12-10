@@ -41,26 +41,29 @@
 #'   include in the query. If `NULL`, all surveys matching the other
 #'   filters are included.
 #'
-#' @param SurveyCategory Character vector specifying one or more survey
-#'   categories to include in the query. Values must match the survey categories
-#'    in FISHub. Must be one of `"Creel Census"`, `"Discretionary Survey"`, `"Fish Community"`,
-#'   `"General Survey"`, `"Limnology"`, `"Management Evaluation"`,
-#'   `"Population Estimate"`, `"Population Reduction"`,
-#'   `"Recruitment Evaluation"`, `"Recruitment v Evaluation"`,
-#'   `"Research Project"`, `"Special Study"`, `"Species Evaluation"`,
-#'   `"Status & Trends"`, and `"Stocking Evaluation"`. If `NULL`, surveys
-#'   of all categories are included. Note- SurveyCategory is now limited to 
-#'   `"Status & Trends"`, `"Discretionary Survey"`, and `"Management Evaluation"` 
-#'   with more details provided in the `"SurveyPurpose"` field. Older data may have other labels.
+#' @param SurveyCategory Character vector specifying one or more survey categories 
+#' to include in the query. Values must match the survey categories in FISHub. 
+#' As of 2026, the only available options for FISHub data entry are `"Status & Trends"`,  
+#' `"Discretionary Survey"`, and `"Management Evaluation"` , with more details 
+#' provided in the `"SurveyPurpose"` field. Older data may have other labels, 
+#' including `"Creel Census"`, `"Fish Community"`, `"General Survey"`, `"Limnology"`, 
+#' `"Population Estimate"`, `"Population Reduction"`, `"Recruitment Evaluation"`, 
+#' `"Recruitment v Evaluation"`, `"Research Project"`, `"Special Study"`, 
+#' `"Species Evaluation"`, and `"Stocking Evaluation"`. If `NULL`, surveys of all 
+#' categories are included. If you don't find the surveys you are looking
+#'   for, try to search the SurveyPurpose.
 #'   
 #' @param SurveyPurpose Character vector specifying one or more survey
 #'   purposes to include in the query. Values must match the survey purposes
-#'    in FISHub. Must be one of `"Creel Survey"`, `"Fish Community"`, `"Fish Kill Investigation"`, 
-#'   `"General Survey"`, `"Habitat Evaluation"`, `"Limnology"`, `"Population Estimate"`, 
-#'   `"Population Reduction"`, `"Population Reduction Evaluation"`, `"Recruitment Evaluation"`, 
-#'   `"Regulations Evaluation"`, `"Research Project"`, `"Research Section Study"`, 
-#'   `"Special Study"`, `"Species Evaluation"`, `"Status & Trends"`, `"Stocking Evaluation"`. 
-#'   If `NULL`, surveys of all purposes are included.
+#'    in FISHub. As of 2026, the only available options for FISHub data entry are 
+#'    `"Creel Survey"`, `"Fish Community"`, `"Fish Kill Investigation"`, `"Habitat Evaluation"`, 
+#'    `"Limnology"`, `"Population Reduction"`, `"Population Reduction Evaluation"`,  
+#'    `"Regulations Evaluation"`,  `"Research Section Study"`, `"Species Evaluation"`, 
+#'    `"Status & Trends"`, and `"Stocking Evaluation"`. Older data may have other labels, 
+#'    including `"General Survey"`, `"Population Estimate"`, `"Population Reduction Evaluation"`, 
+#'    `"Recruitment Evaluation"`,`"Research Project"`, or `"Special Study"`. If `NULL`, 
+#'    surveys of all purposes are included. If you don't find the surveys you are looking
+#'    for, try to search the SurveyCategory.
 #'   
 #' @param SurveyProtocol Character vector specifying one or more survey
 #'   protocols to include in the query. Values must match the survey protocols

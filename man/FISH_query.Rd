@@ -61,26 +61,29 @@ subject to the other filters.}
 include in the query. If \code{NULL}, all surveys matching the other
 filters are included.}
 
-\item{SurveyCategory}{Character vector specifying one or more survey
-categories to include in the query. Values must match the survey categories
-in FISHub. Must be one of \code{"Creel Census"}, \code{"Discretionary Survey"}, \code{"Fish Community"},
-\code{"General Survey"}, \code{"Limnology"}, \code{"Management Evaluation"},
-\code{"Population Estimate"}, \code{"Population Reduction"},
-\code{"Recruitment Evaluation"}, \code{"Recruitment v Evaluation"},
-\code{"Research Project"}, \code{"Special Study"}, \code{"Species Evaluation"},
-\code{"Status & Trends"}, and \code{"Stocking Evaluation"}. If \code{NULL}, surveys
-of all categories are included. Note- SurveyCategory is now limited to
-\code{"Status & Trends"}, \code{"Discretionary Survey"}, and \code{"Management Evaluation"}
-with more details provided in the \code{"SurveyPurpose"} field. Older data may have other labels.}
+\item{SurveyCategory}{Character vector specifying one or more survey categories
+to include in the query. Values must match the survey categories in FISHub.
+As of 2026, the only available options for FISHub data entry are \code{"Status & Trends"},
+\code{"Discretionary Survey"}, and \code{"Management Evaluation"} , with more details
+provided in the \code{"SurveyPurpose"} field. Older data may have other labels,
+including \code{"Creel Census"}, \code{"Fish Community"}, \code{"General Survey"}, \code{"Limnology"},
+\code{"Population Estimate"}, \code{"Population Reduction"}, \code{"Recruitment Evaluation"},
+\code{"Recruitment v Evaluation"}, \code{"Research Project"}, \code{"Special Study"},
+\code{"Species Evaluation"}, and \code{"Stocking Evaluation"}. If \code{NULL}, surveys of all
+categories are included. If you don't find the surveys you are looking
+for, try to search the SurveyPurpose.}
 
 \item{SurveyPurpose}{Character vector specifying one or more survey
 purposes to include in the query. Values must match the survey purposes
-in FISHub. Must be one of \code{"Creel Survey"}, \code{"Fish Community"}, \code{"Fish Kill Investigation"},
-\code{"General Survey"}, \code{"Habitat Evaluation"}, \code{"Limnology"}, \code{"Population Estimate"},
-\code{"Population Reduction"}, \code{"Population Reduction Evaluation"}, \code{"Recruitment Evaluation"},
-\code{"Regulations Evaluation"}, \code{"Research Project"}, \code{"Research Section Study"},
-\code{"Special Study"}, \code{"Species Evaluation"}, \code{"Status & Trends"}, \code{"Stocking Evaluation"}.
-If \code{NULL}, surveys of all purposes are included.}
+in FISHub. As of 2026, the only available options for FISHub data entry are
+\code{"Creel Survey"}, \code{"Fish Community"}, \code{"Fish Kill Investigation"}, \code{"Habitat Evaluation"},
+\code{"Limnology"}, \code{"Population Reduction"}, \code{"Population Reduction Evaluation"},
+\code{"Regulations Evaluation"},  \code{"Research Section Study"}, \code{"Species Evaluation"},
+\code{"Status & Trends"}, and \code{"Stocking Evaluation"}. Older data may have other labels,
+including \code{"General Survey"}, \code{"Population Estimate"}, \code{"Population Reduction Evaluation"},
+\code{"Recruitment Evaluation"},\code{"Research Project"}, or \code{"Special Study"}. If \code{NULL},
+surveys of all purposes are included. If you don't find the surveys you are looking
+for, try to search the SurveyCategory.}
 
 \item{SurveyProtocol}{Character vector specifying one or more survey
 protocols to include in the query. Values must match the survey protocols
