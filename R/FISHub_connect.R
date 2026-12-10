@@ -10,6 +10,9 @@
 
 FISHub_connect <- function() {
   
+  # Load dbplyr to support remote database operations
+  loadNamespace("dbplyr")
+  
   DBI::dbConnect(
     odbc::odbc(),
     Driver = "ODBC Driver 17 for SQL Server",
