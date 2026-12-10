@@ -4,7 +4,7 @@ Version: 2.0.4
 Authors@R: 
     person("Lucas", "Nathan", , "nathanl@michigan.gov", role = c("aut", "cre"))
 Description: Provides tools for querying and summarizing fisheries data from FISHub and other data sources for MDNR-Fisheries.
-License: file License
+License: file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
@@ -18,14 +18,16 @@ Imports:
     rlang,
     shiny,
     DT,
-    stringr
+    stringr,
+    dbplyr
 Depends: 
-    R (>= 4.6.1)
+    R (>= 4.6.0)
 LazyData: true
 Config/roxygen2/version: 8.1.0
 Suggests: 
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    shinytest2
 Config/testthat/edition: 3
 VignetteBuilder: knitr
