@@ -88,5 +88,7 @@ utils::globalVariables(c(
   "SiteId",
   "IsMeasured",
   "N_Surveys",
-  "Total"
+  "Total",
+  "Catch_discrepancies",
+  "Status_and_Trends_extra_efforts"
 ))
