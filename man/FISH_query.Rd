@@ -65,7 +65,7 @@ filters are included.}
 to include in the query. Values must match the survey categories in FISHub.
 As of 2026, the only available options for FISHub data entry are \code{"Status & Trends"},
 \code{"Discretionary Survey"}, and \code{"Management Evaluation"} , with more details
-provided in the \code{"SurveyPurpose"} field. Older data may have other labels,
+provided in the \code{"SurveyPurpose"} field. \strong{Older data may have other labels},
 including \code{"Creel Census"}, \code{"Fish Community"}, \code{"General Survey"}, \code{"Limnology"},
 \code{"Population Estimate"}, \code{"Population Reduction"}, \code{"Recruitment Evaluation"},
 \code{"Recruitment v Evaluation"}, \code{"Research Project"}, \code{"Special Study"},
@@ -79,7 +79,7 @@ in FISHub. As of 2026, the only available options for FISHub data entry are
 \code{"Creel Survey"}, \code{"Fish Community"}, \code{"Fish Kill Investigation"}, \code{"Habitat Evaluation"},
 \code{"Limnology"}, \code{"Population Reduction"}, \code{"Population Reduction Evaluation"},
 \code{"Regulations Evaluation"},  \code{"Research Section Study"}, \code{"Species Evaluation"},
-\code{"Status & Trends"}, and \code{"Stocking Evaluation"}. Older data may have other labels,
+\code{"Status & Trends"}, and \code{"Stocking Evaluation"}. \strong{Older data may have other labels},
 including \code{"General Survey"}, \code{"Population Estimate"}, \code{"Population Reduction Evaluation"},
 \code{"Recruitment Evaluation"},\code{"Research Project"}, or \code{"Special Study"}. If \code{NULL},
 surveys of all purposes are included. If you don't find the surveys you are looking

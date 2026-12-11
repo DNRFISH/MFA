@@ -45,7 +45,7 @@
 #' to include in the query. Values must match the survey categories in FISHub. 
 #' As of 2026, the only available options for FISHub data entry are `"Status & Trends"`,  
 #' `"Discretionary Survey"`, and `"Management Evaluation"` , with more details 
-#' provided in the `"SurveyPurpose"` field. Older data may have other labels, 
+#' provided in the `"SurveyPurpose"` field. **Older data may have other labels**, 
 #' including `"Creel Census"`, `"Fish Community"`, `"General Survey"`, `"Limnology"`, 
 #' `"Population Estimate"`, `"Population Reduction"`, `"Recruitment Evaluation"`, 
 #' `"Recruitment v Evaluation"`, `"Research Project"`, `"Special Study"`, 
@@ -59,7 +59,7 @@
 #'    `"Creel Survey"`, `"Fish Community"`, `"Fish Kill Investigation"`, `"Habitat Evaluation"`, 
 #'    `"Limnology"`, `"Population Reduction"`, `"Population Reduction Evaluation"`,  
 #'    `"Regulations Evaluation"`,  `"Research Section Study"`, `"Species Evaluation"`, 
-#'    `"Status & Trends"`, and `"Stocking Evaluation"`. Older data may have other labels, 
+#'    `"Status & Trends"`, and `"Stocking Evaluation"`. **Older data may have other labels**, 
 #'    including `"General Survey"`, `"Population Estimate"`, `"Population Reduction Evaluation"`, 
 #'    `"Recruitment Evaluation"`,`"Research Project"`, or `"Special Study"`. If `NULL`, 
 #'    surveys of all purposes are included. If you don't find the surveys you are looking
