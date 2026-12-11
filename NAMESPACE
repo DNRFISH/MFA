@@ -13,9 +13,11 @@ export(run_MFA_app)
 import(DT)
 importFrom(dplyr,
   '%>%',
+  across,
+  all_of,
+  anti_join,
   arrange,
   bind_rows,
-  case_when,
   coalesce,
   collect,
   compute,
@@ -40,7 +42,6 @@ importFrom(ggplot2,
   aes,
   element_text,
   facet_wrap,
-  geom_bar,
   geom_col,
   geom_errorbar,
   geom_line,
@@ -64,3 +65,4 @@ importFrom(stats,
   sd,
   weighted.mean
 )
+importFrom(tidyr,pivot_wider)

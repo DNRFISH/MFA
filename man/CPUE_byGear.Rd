@@ -4,145 +4,133 @@
 \alias{CPUE_byGear}
 \title{CPUE_byGear}
 \usage{
-CPUE_byGear(catchData, OutputType = "Table")
+CPUE_byGear(
+  catchData,
+  SummaryLevel = "Survey",
+  OutputType = "Table",
+  Format = "Wide",
+  Unit = NULL
+)
 }
 \arguments{
 \item{catchData}{A data frame containing catch and effort data,
 typically returned by \code{\link{FISH_query}} with
-\code{QueryType = "Catch"}. The data must contain the catch, effort,
-survey, waterbody, and gear fields required by this function, including
-\code{SurveyId}, \code{WaterBodyName}, \code{SurveyEffortId},
-\code{SurveyEffortKey}, \code{GearType}, \code{Species},
-\code{TotalNumberCaught}, \code{EffortNumberofGearUsed},
-\code{EffortTotalQuantity}, \code{EffortTotalMeasurement},
-\code{EffortAlternateQuantity}, and
-\code{EffortAlternateMeasurement}.}
+\code{QueryType = "Catch"}.}
 
-\item{OutputType}{Character string specifying the type of output to
-return. Must be either \code{"Table"} or \code{"Figure"}. The default is
-\code{"Table"}.}
+\item{SummaryLevel}{Character string specifying the level of
+summarization. Either \code{"Survey"} or \code{"Effort"}.
+The default is \code{"Survey"}.}
+
+\item{OutputType}{Character string specifying the type of output.
+Either \code{"Table"} or \code{"Figure"}.
+The default is \code{"Table"}.}
+
+\item{Format}{Character string specifying the table format.
+Either \code{"Wide"} or \code{"Long"}.
+The default is \code{"Wide"}. Ignored when OutputType is
+\code{"Figure"}.}
+
+\item{Unit}{Optional character vector specifying effort units
+to include. The default, \code{NULL}, includes all available
+effort units. Units are specified after standardization
+(e.g., \code{"Minutes"} rather than \code{"Seconds"}).}
 }
 \value{
-If \code{OutputType = "Table"}, a data frame containing CPUE
-summaries by waterbody, survey, gear type, and species. The returned
-data frame contains the following columns:
+If \code{OutputType = "Table"}, a data frame containing
+CPUE summaries by waterbody, survey, gear type, species,
+and effort unit.
+
+Long-format output contains the following columns:
 \describe{
-\item{WaterBodyName}{Name of the waterbody associated with the survey.}
+\item{WaterBodyName}{Name of the waterbody.}
 \item{SurveyId}{FISHub survey identifier.}
+\item{SurveyEffortKey}{Survey effort key, included when
+SummaryLevel is "Effort".}
 \item{GearType}{Gear type used to collect the catch.}
-\item{Species}{Species associated with the catch record.}
-\item{TotalNumberCaught}{Total number of fish caught for the
-survey, gear type, and species combination.}
-\item{TotalEffort}{Total primary effort used to calculate CPUE.
-Effort reported in seconds is converted to minutes.}
-\item{Unit}{Unit associated with \code{TotalEffort}. When the
-original unit was seconds, the output unit is changed to minutes.}
-\item{CPUE}{Catch per unit effort calculated as
-\code{TotalNumberCaught / TotalEffort}.}
-\item{TotalEffort_alt}{Total alternate effort measurement. When
-available, effort reported in seconds is converted to minutes.}
-\item{Unit_alt}{Unit associated with \code{TotalEffort_alt}. When the
-original unit was seconds, the output unit is changed to minutes.}
-\item{CPUE_alt}{Catch per unit effort calculated using the alternate
-effort measurement.}
+\item{Species}{Species associated with the catch.}
+\item{Unit}{Standardized effort measurement unit.}
+\item{N_efforts}{Number of unique survey effort keys
+contributing to the CPUE estimate.}
+\item{TotalNumberCaught}{Total catch associated with
+efforts having valid measurements for the specified unit.}
+\item{TotalEffort}{Total valid effort for the specified unit.}
+\item{CPUE}{TotalNumberCaught divided by TotalEffort.}
 }
 
-If \code{OutputType = "Figure"}, a \code{ggplot} object showing CPUE by
-species. Separate panels are created for each gear type, and surveys
-are displayed as separate bars.
+Wide-format output contains separate columns for each
+available effort unit, including CPUE, total catch,
+total effort, and number of efforts.
+
+If \code{OutputType = "Figure"}, a ggplot object showing
+CPUE with separate panels for gear types and effort units.
 }
 \description{
-Calculate catch per unit effort (CPUE) by gear and species
+Calculate catch per unit effort (CPUE) by gear, species, and effort unit
 }
 \details{
-Calculates catch per unit effort (CPUE) by survey, gear type, and species
-using catch and effort data returned by \code{\link{FISH_query}}. The
-function can return either a summary data frame or a figure showing CPUE
-by species, with separate panels for each gear type.
+Calculates catch per unit effort by survey or survey effort key using
+catch and effort data returned by \code{\link{FISH_query}}.
 
-The function uses \code{EffortTotalQuantity} and
-\code{EffortTotalMeasurement} as the primary measure of effort when a
-non-zero total effort is available. If the total effort is missing or zero,
-the alternate effort fields (\code{EffortAlternateQuantity} and
-\code{EffortAlternateMeasurement}) are used instead.
+Primary and alternate effort measurements are treated equally.
+CPUE is calculated independently for each effort unit using only
+the catch associated with efforts having valid measurements for
+that unit.
 
-Alternate effort information is also retained in the output when available.
-This allows users to compare CPUE calculated using the primary and alternate
-effort measurements. Effort reported in seconds is converted to minutes
-before CPUE is calculated.
+Primary and alternate effort measurements are evaluated
+independently. Missing, non-finite, zero, or negative effort
+quantities and missing or blank effort units are excluded.
 
-Records with both primary and alternate effort quantities missing are
-excluded from the CPUE calculation. A warning message identifies the
-number of effort records removed. Records identified as \code{"LIMNO"} are
-excluded from this warning because limnological sampling records may not
-represent fishing effort.
+Effort measurements reported in seconds are converted to
+minutes before summarization.
 
-Catch is first summarized by \code{SurveyId}, \code{GearType}, and
-\code{Species}. Effort is summarized by waterbody, survey, gear type, and
-effort units before the catch and effort summaries are joined.
+When primary and alternate measurements have the same
+standardized unit and equivalent quantities, only one
+measurement is retained. Conflicting quantities for the
+same effort and unit generate an error.
 
-The primary effort measure is selected using the following rule:
+Efforts with no valid measurements are excluded and reported
+in a warning. Limnological sampling records ("LIMNO") are
+excluded without a warning.
 
-\itemize{
-\item If \code{EffortTotalQuantity} is non-missing and non-zero, it is
-used as the primary effort measure.
-\item If \code{EffortTotalQuantity} is missing or zero,
-\code{EffortAlternateQuantity} is used as the primary effort measure.
-\item The corresponding measurement field determines the unit of the
-selected effort value.
-}
+Species detected within a survey are included for all valid
+sampling efforts within that survey. Efforts where a species
+was not recorded are assigned a catch of zero for that species.
 
-The alternate effort value is retained as \code{Effort_alt} and is used to
-calculate \code{CPUE_alt}. This provides a second CPUE estimate when the
-data contain an alternate effort measurement.
+CPUE is calculated independently for each effort unit:
 
-Effort reported in seconds is converted to minutes by dividing the effort
-by 60. Thus, CPUE values associated with effort originally recorded in
-seconds are expressed as catch per minute rather than catch per second.
+\deqn{CPUE_u = \frac{\sum C_i}{\sum E_{i,u}}}
 
-Only records with a non-missing \code{Species} are included in the catch
-summary. Effort records with both primary and alternate effort quantities
-missing are excluded from the analysis. The function reports the number
-of excluded effort records using a warning message.
+where the sums include only efforts with valid measurements
+for effort unit u.
 
-CPUE is calculated as:
+Catch totals across different effort units should not be
+summed because the same catch may contribute to multiple
+CPUE estimates.
 
-\deqn{CPUE = \frac{TotalNumberCaught}{TotalEffort}}
-
-and alternate CPUE is calculated as:
-
-\deqn{CPUE_{alt} = \frac{TotalNumberCaught}{TotalEffort_{alt}}}
-
-The function does not standardize CPUE across different gear types. CPUE
-values should therefore generally be interpreted within gear type unless
-the underlying effort units and sampling methods are directly comparable.
+CPUE is not standardized across gear types or sampling methods.
 }
 \examples{
 \dontrun{
-# Calculate CPUE for a single survey
 catchData <- FISH_query(
   con,
   QueryType = "Catch",
   SurveyId = 1162
 )
 
-CPUE <- CPUE_byGear(catchData)
+# Wide-format summary
+CPUE_byGear(catchData)
 
-# Calculate CPUE for multiple Status & Trends surveys
-catchData <- FISH_query(
-  con,
-  QueryType = "Catch",
-  SurveyCategory = "Status & Trends",
-  Year = 2025
-)
+# Long-format summary
+CPUE_byGear(catchData, Format = "Long")
 
-CPUE <- CPUE_byGear(catchData)
+# Effort-level summary
+CPUE_byGear(catchData, SummaryLevel = "Effort")
 
-# Return a CPUE figure instead of a table
-CPUE_plot <- CPUE_byGear(
-  catchData,
-  OutputType = "Figure"
-)
+# Filter by effort unit
+CPUE_byGear(catchData, Unit = "Minutes")
+
+# Return figure
+CPUE_byGear(catchData, OutputType = "Figure")
 }
 
 }
