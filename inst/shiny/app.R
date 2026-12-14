@@ -207,6 +207,27 @@ parse_years <- function(x) {
   sort(unique(years))
 }
 
+# Prepopulate an email draft for bug reports and enhancement requests.
+feedback_email <- paste0(
+  "https://outlook.office.com/mail/deeplink/compose",
+  "?to=nathanl@michigan.gov,boonc@michigan.gov",
+  "&subject=",
+  utils::URLencode("MFA - Bug Report or Update Request", reserved = TRUE),
+  "&body=",
+  utils::URLencode(
+    paste0(
+      "MFA Version: ", utils::packageVersion("MFA"), "\r\n",
+      "R Version: ", getRversion(), "\r\n\r\n",
+      "Type of request (bug = something is wrong, task = a change to improve usability, or new feature = something not currently in MFA):\r\n\r\n",
+      "Description:\r\n\r\n",
+      "Steps to reproduce (if applicable):\r\n\r\n",
+      "Survey ID(s) (if applicable):\r\n\r\n",
+      "Error message (if applicable, include screen grabs):\r\n\r\n"
+    ),
+    reserved = TRUE
+  )
+)
+
 ui <- navbarPage(
   title = "MFA | Fisheries Data",
   id = "page",
@@ -224,9 +245,19 @@ ui <- navbarPage(
     .navbar-default .navbar-nav > li > a { color:#d5e8e8 !important; font-weight:600; }
     .navbar-default .navbar-nav > .active > a, .navbar-default .navbar-nav > .active > a:hover { color:var(--dnr-primary2) !important; background:var(--dnr-graylight) !important; }
     .navbar-default .navbar-nav > li > a:hover { color:#fff !important; background:#24495a !important; }
+    
+    /* Feedback link in navigation bar */
+    .navbar-default .navbar-nav > li.mfa-feedback > a {color: #fff !important;font-size: 13px;font-weight: 600;}
+    .navbar-default .navbar-nav > li.mfa-feedback > a:hover {background: var(--dnr-primary1) !important;color: #fff !important;}
+    .mfa-feedback i {margin-right: 5px;}
+    /* Right-align feedback link on desktop */
+    @media (min-width: 768px) {.navbar-default .navbar-nav {display: flex;float: none !important;}
+    .navbar-default .navbar-nav > li.mfa-feedback {margin-left: auto;}}
+    
     .container-fluid { max-width:1680px; }
     .well { background:#fff; border:1px solid var(--dnr-graydark); border-radius:12px; box-shadow:0 2px 12px rgba(20,45,62,.045); padding:20px; }
     .main-panel { background:#fff; border:1px solid var(--dnr-graydark); border-radius:12px; padding:22px 26px; min-height:280px; box-shadow:0 2px 12px rgba(20,45,62,.045); }
+    
     h2,h3,h4 { color:var(--dnr-primary2); font-weight:700; }
     h4 { font-size:17px; margin-top:12px; margin-bottom:14px; }
     .control-label { color:#314c58; font-weight:600; font-size:13px; }
@@ -305,6 +336,24 @@ ui <- navbarPage(
       setTimeout(typeset, 250);
     });
   "))),
+  # Add feedback link to the navigation bar
+  tags$script(HTML(sprintf("
+  $(document).ready(function() {
+  var feedback = $('<li>', {
+  class: 'mfa-feedback'
+  });
+  var link = $('<a>', {
+  id: 'report_feedback',
+  href: '%s',
+  target: '_blank',
+  rel: 'noopener noreferrer'
+  });
+  link.append('<i class=\"fa fa-envelope\"></i> ');
+  link.append('Report Bug or Request Update');
+  feedback.append(link);
+  $('ul.navbar-nav').first().append(feedback);
+  });
+                           ", feedback_email))),
   tabPanel("Read Me", value = "readme",
            fluidPage(
              div(class = "mfa-intro",
@@ -322,7 +371,7 @@ ui <- navbarPage(
                  p("Gear and species filters on Catch and Effort Data are shared by every analysis. Clear them to use all gear types and species."),
                  p("Open Analyses, choose a method, and click Run analysis. Analyses use all surveys in your accumulated selection, regardless of the most recent query. Download analysis tables as CSV or figures as PNG."),
                  h4("Notes and Warnings"),
-                 p("MFA and this application are still in development. Results may contain errors. Please review outputs carefully and notify Lucas Nathan (nathanl@michigan.gov) if you identify a potential error."),
+                 p("MFA and this application are still in development. Results may contain errors. Please review outputs carefully. If you identify a potential error or have any other update request, use the 'Report Bug or Request Update' button on the top right of the screen."),
                  p("FISHub access requires the configured SQL Server connection and appropriate permissions."),
                  p("Large queries may take time or exceed SQL Server query limits.")
                  
