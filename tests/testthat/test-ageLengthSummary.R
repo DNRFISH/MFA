@@ -18,13 +18,13 @@ test_that("Avg length of age 5 Yellow Perch", {
 
 ##survey ID 17017
 effortData17017 <- FISH_query(con,QueryType = "Efforts",SurveyId = 17017)
+ageDatRaw17017<-ageLengthSummary(con,effortData17017,OutputType = "RawData")
 
 test_that("Returns length data across two different columns", {
   #survey 805- entered in both TotalLengthEntered and TotalLengthInInches columns
   expect_true(nrow(ageDatRaw805)>0)
   
   #survey 17017- entered in only TotalLengthEntered (FISHub entry)
-  ageDatRaw17017<-ageLengthSummary(con,effortData17017,OutputType = "RawData")
   expect_true(nrow(ageDatRaw17017)>0)
 })
 

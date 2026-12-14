@@ -177,7 +177,7 @@
 #' DBI::dbDisconnect(con)
 #' }
 #'
-#' @importFrom dplyr tbl filter select left_join group_by summarize slice_max mutate ungroup arrange '%>%'
+#' @importFrom dplyr tbl filter select left_join group_by summarize slice_max mutate ungroup arrange '%>%' case_when
 #' @importFrom ggplot2 ggplot geom_line aes geom_errorbar facet_wrap theme_classic ylab xlab guides guide_legend
 #' @importFrom stats sd
 #'
