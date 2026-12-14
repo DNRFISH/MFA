@@ -1359,7 +1359,7 @@ server <- function(input, output, session) {
       "px"
     )
     
-    datatable(
+    out<-datatable(
       dat,
       filter = "top",
       extensions = "Scroller",
@@ -1373,6 +1373,17 @@ server <- function(input, output, session) {
         dom = "fti"
       )
     )
+    
+    # Display CPUE with two decimal places
+    cpue_cols <- grep("^CPUE", names(dat), value = TRUE)
+    
+    if (length(cpue_cols)) {
+      out <- DT::formatRound(out, cpue_cols, digits = 2)
+    }
+    
+    # Return formatted table
+    out
+    
   })
   output$export_ui <- renderUI({
     if (!length(selected_ids())) return(p("Add surveys to enable exports."))
