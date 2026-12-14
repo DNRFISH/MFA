@@ -92,10 +92,10 @@
 #'
 #' @param Species Character vector specifying one or more species names to
 #'   include in the query. Species names must match the corresponding
-#'   species values in FISHub. If `NULL`, records for all species are
-#'   included. When specified, the query returns only surveys and efforts
-#'   associated with catch records for the selected species; efforts with
-#'   no recorded catch of the selected species will therefore be excluded.
+#'   species values in FISHub. When specified, the query returns all efforts
+#'   associated with surveys that caught the selected species so that the dataset
+#'   can provide accurate CPUE estimates. Efforts that didn't catch the selected 
+#'   species will return NAs. If `NULL`, records for all species are included. 
 #' 
 #' 
 #' @param Special_Legal_Sizes An optional named numeric vector specifying
@@ -128,12 +128,6 @@
 #' returns one row per unique survey, `"Efforts"` returns survey effort-level
 #' records, and `"Catch"` returns the combined survey, effort, and catch data.
 #'
-#' When `GearType` is specified, only surveys and efforts associated with the
-#' specified gear types are retained. When `Species` is specified, only
-#' surveys and efforts with recorded catch of the specified species are
-#' retained. Consequently, specifying `Species` excludes efforts in which
-#' the selected species was not caught or was not recorded. This should be
-#' considered when using the returned data to calculate catch rates or CPUE.
 #'
 #' If no records match the specified filters, an empty data frame is returned
 #' and a message is printed indicating that no data were found.
@@ -431,58 +425,57 @@ FISH_query <- function(con,
       ) |>
         collect()
       
-      # Filter catch data for Survey and Efforts queries
+      # Identify surveys with records of the selected species
+      # and restrict catch records to those species
       if (!is.null(Species)) {
-        speciesDat <- catchDat |>
+        catchDat <- catchDat |>
           filter(.data$Species %in% .env$Species)
         
-        message(
-          "Query only returns surveys/efforts that caught the specified species. It is missing efforts with no capture. Be cautious when calculating CPUE!"
-        )
+        speciesSurveys <- catchDat |>
+          distinct(SurveyId)
       }
       
       # Survey query
       if (QueryType == "Survey") {
-        speciesSurveys <- speciesDat |>
-          distinct(SurveyId)
-        
         outDat <- surveyDat |>
           collect() |>
-          inner_join(speciesSurveys, by = "SurveyId") |>
+          semi_join(speciesSurveys, by = "SurveyId") |>
           distinct()
       }
       
       # Efforts query
       if (QueryType == "Efforts") {
-        speciesEfforts <- speciesDat |>
-          distinct(SurveyId, ModuleId)
-        
+        # Retain all efforts within matching surveys
         outDat <- surveyEffortDat |>
           collect() |>
-          inner_join(
-            speciesEfforts,
-            by = c("SurveyId", "ModuleId")
-          ) |>
+          semi_join(speciesSurveys, by = "SurveyId") |>
           distinct()
       }
       
       # Catch query
       if (QueryType == "Catch") {
-        outDat <- surveyEffortDat |>
-          collect() |>
-          full_join(catchDat, by = c("SurveyId", "ModuleId"))
+        effortDat <- surveyEffortDat |>
+          collect()
         
+        # Retain all efforts within matching surveys
         if (!is.null(Species)) {
-          outDat <- outDat |>
-            filter(.data$Species %in% .env$Species)
+          effortDat <- effortDat |>
+            semi_join(speciesSurveys, by = "SurveyId")
         }
+        # Join catch onto effort data, retaining efforts
+        # without catch records for the selected species
+          outDat <- effortDat |>
+            left_join(
+              catchDat,
+              by = c("SurveyId", "ModuleId")
+            )
         
         outDat <- outDat |>
           filter(is.na(GearType)|trimws(GearType) != "LIMNO")
         
         if (0 %in% outDat$TotalNumberCaught) {
           warning(
-            "Query contains potential presence/absence data, identified with zeros (0). Be cautious when using data!"
+            "Query contains potential presence/absence data, identified with zeros (0).\nDownstream analyses like CPUE will interpret zeros as no catch.\nVerify interpretation of zeros before using data!\nWARNED YOU HAVE BEEN"
           )
         }
       }

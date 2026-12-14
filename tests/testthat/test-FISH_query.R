@@ -145,12 +145,12 @@ test_that("FISH_query applies multiple filters", {
     }
   )
   
-  expect_true(all(result$Species == "Walleye"))
+  expect_true(all(result$Species%in%c("Walleye",NA)))
   expect_true(all(result$GearType == "LMFYKE"))
   
   result <- FISH_query(con,QueryType = "Catch",SurveyId = 1162,Species = "Largemouth Bass")
   expect_true(all(result$SurveyId == 1162))
-  expect_true(all(result$Species == "Largemouth Bass"))
+  expect_true(all(result$Species%in%c("Largemouth Bass",NA)))
 })
 
 test_that("Catch query returns the requested catch data type", {
@@ -294,3 +294,9 @@ test_that("FISH_query provides warning and prompts about extra status and trends
   expect_equal(nrow(result)-nrow(result2),3)
 })
 
+
+# ------------------------------------------------------------
+# Close database connection
+# ------------------------------------------------------------
+
+DBI::dbDisconnect(con)

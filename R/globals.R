@@ -90,5 +90,9 @@ utils::globalVariables(c(
   "N_Surveys",
   "Total",
   "Catch_discrepancies",
-  "Status_and_Trends_extra_efforts"
+  "Status_and_Trends_extra_efforts",
+  "MaxEffort",
+  "MinEffort",
+  "N_efforts",
+  "UnitName"
 ))

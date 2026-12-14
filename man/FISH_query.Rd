@@ -112,10 +112,10 @@ and \code{"SETHKS"}. \code{NA} is also permitted.}
 
 \item{Species}{Character vector specifying one or more species names to
 include in the query. Species names must match the corresponding
-species values in FISHub. If \code{NULL}, records for all species are
-included. When specified, the query returns only surveys and efforts
-associated with catch records for the selected species; efforts with
-no recorded catch of the selected species will therefore be excluded.}
+species values in FISHub. When specified, the query returns all efforts
+associated with surveys that caught the selected species so that the dataset
+can provide accurate CPUE estimates. Efforts that didn't catch the selected
+species will return NAs. If \code{NULL}, records for all species are included.}
 
 \item{Special_Legal_Sizes}{An optional named numeric vector specifying
 species-specific legal-size overrides when summarizing catch data.
@@ -167,13 +167,6 @@ filters.
 The \code{QueryType} argument determines the level of data returned. \code{"Survey"}
 returns one row per unique survey, \code{"Efforts"} returns survey effort-level
 records, and \code{"Catch"} returns the combined survey, effort, and catch data.
-
-When \code{GearType} is specified, only surveys and efforts associated with the
-specified gear types are retained. When \code{Species} is specified, only
-surveys and efforts with recorded catch of the specified species are
-retained. Consequently, specifying \code{Species} excludes efforts in which
-the selected species was not caught or was not recorded. This should be
-considered when using the returned data to calculate catch rates or CPUE.
 
 If no records match the specified filters, an empty data frame is returned
 and a message is printed indicating that no data were found.
