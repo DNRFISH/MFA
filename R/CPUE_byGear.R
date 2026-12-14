@@ -337,12 +337,12 @@ CPUE_byGear <- function(
   
   if (nrow(effortCheck) > 0) {
     
-    problem_keys <- unique(effortCheck$SurveyEffortKey)
+    problem_keys <- paste0(effortCheck$SurveyId,"-",unique(effortCheck$SurveyEffortKey))
     
     stop(
       nrow(effortCheck),
       " conflicting effort measurement(s) found for the ",
-      "same effort and unit. Review SurveyEffortKey(s): ",
+      "same effort and unit. Review Survey-SurveyEffortKey(s): ",
       paste(problem_keys, collapse = ", ")
     )
   }
