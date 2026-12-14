@@ -120,7 +120,7 @@
 #'
 #' @importFrom dplyr filter mutate if_else select group_by summarize
 #' @importFrom dplyr distinct across all_of left_join inner_join
-#' @importFrom dplyr anti_join bind_rows coalesce arrange n_distinct
+#' @importFrom dplyr anti_join bind_rows coalesce arrange n_distinct first
 #' @importFrom tidyr pivot_wider
 #' @importFrom ggplot2 ggplot geom_col aes facet_wrap theme_classic
 #' @importFrom ggplot2 scale_fill_viridis_d labs theme element_text
@@ -343,7 +343,7 @@ CPUE_byGear <- function(
       nrow(effortCheck),
       " conflicting effort measurement(s) found for the ",
       "same effort and unit. Review SurveyEffortKey(s): ",
-      paste(head(problem_keys, 10), collapse = ", ")
+      paste(problem_keys, collapse = ", ")
     )
   }
   
@@ -351,7 +351,7 @@ CPUE_byGear <- function(
   effortLong <- effortLong |>
     group_by(across(all_of(c(effort_vars, "Unit")))) |>
     summarize(
-      Effort = first(Effort),
+      Effort = dplyr::first(Effort),
       .groups = "drop"
     )
   
@@ -513,8 +513,8 @@ CPUE_byGear <- function(
       all_of(group_vars),
       Species,
       Unit,
-      N_efforts,
       TotalNumberCaught,
+      N_efforts,
       TotalEffort,
       CPUE
     ) |>
@@ -566,10 +566,10 @@ CPUE_byGear <- function(
           ),
           names_from = UnitName,
           values_from = c(
-            CPUE,
             TotalNumberCaught,
+            N_efforts,
             TotalEffort,
-            N_efforts
+            CPUE
           ),
           names_glue = "{.value}_{UnitName}",
           names_vary = "slowest",
