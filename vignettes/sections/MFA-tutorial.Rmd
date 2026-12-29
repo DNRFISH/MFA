@@ -142,16 +142,21 @@ ageLengthSummary(
 
 ### Detection by year
 
-`detectionByYear()` identifies the years in which each species was detected in the queried catch data:
+`detectionByYear()` identifies the years in which each species was detected in the queried catch data. Can be expored as a figure or table.
 
 ```{r eval=FALSE}
-catchData <- FISH_query(
+catchData<-FISH_query(
   con,
   QueryType = "Catch",
-  WaterBodyName = "Lake Orion"
+  WaterBodyName = "Fremont Lake"
 )
 
-detection_summary <- detectionByYear(catchData)
+detection_figure <- detectionByYear(catchData)
+
+detection_table <- detectionByYear(
+  catchData, 
+  OutputType = "Table")
+
 ```
 
 ### Length frequency

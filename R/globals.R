@@ -94,5 +94,7 @@ utils::globalVariables(c(
   "MaxEffort",
   "MinEffort",
   "N_efforts",
-  "UnitName"
+  "UnitName",
+  "Detection",
+  "Value"
 ))

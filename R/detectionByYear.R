@@ -1,139 +1,386 @@
-#' detectionByYear
-#'
 #' Summarize species detections by year
 #'
-#' Creates a summary of species detections by year from catch data returned by
-#' \code{\link{FISH_query}}. Detection is summarized as a binary value for
-#' each species and year, with a species considered detected when at least
-#' one individual was caught during the year.
+#' Creates a species detection timeline or table from catch data
+#' returned by \code{\link{FISH_query}}. A species is considered
+#' detected when the total number caught during a year is greater
+#' than zero.
 #'
-#' The function excludes records without a \code{GearType}, which are assumed
-#' to represent non-fishing or limnological sampling records. Survey year is
-#' determined from \code{SurveyBeginTimestamp}. The resulting table is
-#' reshaped so that each row represents a species and each column represents
-#' a year.
+#' The output also includes the number of unique surveys and
+#' sampling efforts conducted during each year.
 #'
-#' The function also appends the number of surveys and number of sampling
-#' efforts conducted in each year. If data from more than one waterbody are
-#' supplied, a warning is issued because the resulting detection history
-#' combines detections across waterbodies.
-#'
-#' @param catchData A data frame containing catch data, typically returned by
-#'   \code{\link{FISH_query}}. The data must contain \code{MDNRID},
-#'   \code{GearType}, \code{SurveyBeginTimestamp}, \code{Species},
-#'   \code{TotalNumberCaught}, \code{SurveyId}, and
-#'   \code{SurveyEffortKey} columns.
-#'
-#' @return A data frame containing a species-by-year detection summary. Each
-#'   row represents a species, and each year is represented by a separate
-#'   column. The table also includes rows summarizing sampling effort:
-#'   \describe{
-#'     \item{Species}{Species name. The final rows contain the labels
-#'       \code{"N_Surveys"} and \code{"N_Efforts"} rather than species names.}
-#'     \item{Year columns}{Detection status for each species in the
-#'       corresponding year. A value of \code{"x"} indicates that at least
-#'       one individual of the species was caught during that year.
-#'       \code{NA} indicates that no detection record was generated for that
-#'       species-year combination.}
-#'     \item{N_Surveys}{Number of unique surveys represented in the catch
-#'       data for the corresponding year.}
-#'     \item{N_Efforts}{Number of unique survey efforts represented in the
-#'       catch data for the corresponding year. An effort is identified using
-#'       the combination of \code{SurveyId} and \code{SurveyEffortKey}.}
-#'   }
+#' @param catchData A data frame containing catch data,
+#'   returned by \code{\link{FISH_query}}.
+#' @param OutputType Character string specifying the output type.
+#'   Options are \code{"Figure"} (default) or \code{"Table"}.
 #'
 #' @details
-#' Detection is calculated separately for each species and year. A species is
-#' considered detected when the summed \code{TotalNumberCaught} across all
-#' included catch records for that species and year is greater than zero.
-#' Detection is therefore based on catch records rather than on the presence
-#' of a species record alone.
+#' Records with missing GearType or a GearType of LIMNO are
+#' excluded. Survey year is determined from SurveyBeginTimestamp.
 #'
-#' Records with a missing \code{GearType} are excluded before calculating
-#' detections and effort summaries. This is intended to exclude limnological
-#' or other records that do not represent fishing effort.
+#' Detections are summarized across all included surveys within
+#' each year. Years without fishing records are not displayed.
 #'
-#' Survey year is extracted from \code{SurveyBeginTimestamp}. All surveys
-#' occurring within the same calendar year are combined when determining
-#' whether a species was detected.
+#' Y indicates that a species was detected. N indicates that a
+#' species was not detected in the included catch data and does
+#' not necessarily indicate species absence.
 #'
-#' The function is primarily intended for data representing a single
-#' waterbody. If more than one unique \code{MDNRID} is present, the function
-#' issues a warning and combines detections from all waterbodies. In that
-#' situation, an \code{"x"} indicates that the species was detected in at
-#' least one of the included waterbodies during that year; it does not
-#' indicate that the species was detected in every waterbody.
+#' Survey and effort counts are calculated across all included
+#' species. An effort is identified by the combination of
+#' SurveyId and SurveyEffortKey.
 #'
-#' Species-year combinations without a catch record are retained as
-#' \code{NA} rather than being explicitly converted to zero or a blank.
-#' Consequently, \code{NA} should be interpreted as no detection record in
-#' the resulting summary, rather than necessarily as evidence that the
-#' species was absent.
+#' If multiple waterbodies are included, a warning is issued
+#' because detections are combined across waterbodies.
 #'
-#' The number of surveys is calculated as the number of unique
-#' \code{SurveyId} values within each year. The number of efforts is
-#' calculated as the number of unique combinations of \code{SurveyId} and
-#' \code{SurveyEffortKey} within each year.
+#' @return A ggplot object when OutputType = "Figure", or a
+#'   data frame when OutputType = "Table".
 #'
 #' @examples
 #' \dontrun{
-#' # Query catch data for a waterbody
-#' catchData <- FISH_query(
-#'   con,
-#'   QueryType = "Catch",
-#'   WaterBodyName = "Lake Orion"
-#' )
+#' # Connect to database
+#' con<-FISHub_connect()
+#' 
+#' #Query data
+#' catchData<-FISH_query(con,QueryType = "Catch",WaterBodyName = "Fremont Lake")
+#' 
+#' # Generate detection timeline
+#' detectionByYear(catchData)
 #'
-#' # Create a yearly detection summary
-#' detection_summary <- detectionByYear(catchData)
+#' # Generate detection table
+#' detectionByYear(catchData, OutputType = "Table")
 #' }
 #'
-#'
-#'@importFrom dplyr n_distinct filter mutate group_by summarize '%>%'
-#'
+#' @importFrom rlang .data
 #' @export
 
-
-detectionByYear <- function(catchData) {
+detectionByYear <- function(catchData=NULL,OutputType = "Figure") {
   
-  #check for multiple waterbodies
-  if(n_distinct(catchData$MDNRID)>1){
-    message("WARNING: yearly detection summary includes multiple waterbodies")
+  # ----------------------------------------------------------
+  # 1. VALIDATE INPUTS
+  # ----------------------------------------------------------
+  
+  OutputType <- match.arg(
+    OutputType,
+    choices = c("Figure", "Table")
+  )
+  
+  requiredCols <- c(
+    "MDNRID",
+    "GearType",
+    "SurveyBeginTimestamp",
+    "Species",
+    "TotalNumberCaught",
+    "SurveyId",
+    "SurveyEffortKey"
+  )
+  
+  missingCols <- setdiff(requiredCols, names(catchData))
+  
+  if (length(missingCols) > 0) {
+    stop(
+      "Missing required columns: ",
+      paste(missingCols, collapse = ", ")
+    )
   }
   
-  #get detections by species and year
-  detectSummary<-catchData%>%
-    filter(!is.na(GearType))%>% #removes limno
-    mutate(Year=lubridate::year(SurveyBeginTimestamp))%>%
-    group_by(Year,Species)%>%
-    summarize(Detect=as.integer(sum(TotalNumberCaught,na.rm = T)>0),.groups = "drop")%>%
-    #mutate(Detect="x",Species=as.character(varhandle::unfactor(Species)))%>%
-    mutate(Detect="x")%>%
-    tidyr::spread(key=Year,value = Detect)%>%
-    as.data.frame()%>%
-    filter(!is.na(Species)) #surveys with no catch will show up as NA
+  if (dplyr::n_distinct(catchData$MDNRID, na.rm = TRUE) > 1) {
+    warning(
+      "Yearly detection summary includes multiple waterbodies."
+    )
+  }
   
-  # for(i in 2:ncol(detectSummary)){
-  #   detectSummary[which(is.na(detectSummary[,i])),i]<-""
-  # }
+  # ----------------------------------------------------------
+  # 2. PREPARE CATCH DATA
+  # ----------------------------------------------------------
   
-  #get # surveys and # efforts by year
-  effortSummary<-catchData%>%
-    filter(!is.na(GearType))%>%
-    mutate(Year=lubridate::year(SurveyBeginTimestamp))%>%
-    group_by(Year)%>%
-    summarize(N_Surveys=length(unique(SurveyId)),
-              N_Efforts=length(unique(paste0(SurveyId,SurveyEffortKey))))%>%
-    as.data.frame()%>%
-    t()
+  catchData <- catchData |>
+    dplyr::filter(
+      !is.na(.data$GearType),
+      .data$GearType != "LIMNO"
+    ) |>
+    dplyr::mutate(
+      Year = lubridate::year(.data$SurveyBeginTimestamp),
+      Species = as.character(.data$Species)
+    ) |>
+    dplyr::filter(!is.na(.data$Year))
   
-  #add effort data to detection table
-  detectSummary[(nrow(detectSummary)+1),]<-c(row.names(effortSummary)[2],effortSummary[2,])
-  detectSummary[(nrow(detectSummary)+1),]<-c(row.names(effortSummary)[3],effortSummary[3,])
+  if (nrow(catchData) == 0) {
+    stop("No records with valid survey years found.")
+  }
   
+  surveyYears <- sort(unique(catchData$Year))
   
+  speciesNames <- sort(unique(
+    catchData$Species[
+      !is.na(catchData$Species) &
+        trimws(catchData$Species) != ""
+    ]
+  ))
   
-  return(detectSummary)
+  # ----------------------------------------------------------
+  # 3. SUMMARIZE DETECTIONS BY SPECIES AND YEAR
+  # ----------------------------------------------------------
+  
+  plotData <- catchData |>
+    dplyr::filter(
+      !is.na(.data$Species),
+      trimws(.data$Species) != ""
+    ) |>
+    dplyr::group_by(.data$Species, .data$Year) |>
+    dplyr::summarise(
+      Detected = sum(
+        .data$TotalNumberCaught,
+        na.rm = TRUE
+      ) > 0,
+      .groups = "drop"
+    ) |>
+    
+    # Include all species-year combinations
+    tidyr::complete(
+      Species = speciesNames,
+      Year = surveyYears,
+      fill = list(Detected = FALSE)
+    ) |>
+    
+    # Create detection labels
+    dplyr::mutate(
+      Detection = ifelse(.data$Detected, "Y", "N"),
+      Status = ifelse(
+        .data$Detected,
+        "Detected",
+        "Not detected"
+      )
+    )
+  
+  # ----------------------------------------------------------
+  # 4. SUMMARIZE SURVEYS AND EFFORTS BY YEAR
+  # ----------------------------------------------------------
+  
+  effortSummary <- catchData |>
+    dplyr::group_by(.data$Year) |>
+    dplyr::summarise(
+      N_Surveys = dplyr::n_distinct(
+        .data$SurveyId,
+        na.rm = TRUE
+      ),
+      N_Efforts = dplyr::n_distinct(
+        .data$SurveyId,
+        .data$SurveyEffortKey,
+        na.rm = TRUE
+      ),
+      .groups = "drop"
+    )
+  
+  summaryData <- effortSummary |>
+    tidyr::pivot_longer(
+      cols = dplyr::all_of(c("N_Surveys", "N_Efforts")),
+      names_to = "Species",
+      values_to = "Value"
+    ) |>
+    dplyr::mutate(
+      Species = dplyr::recode(
+        .data$Species,
+        "N_Surveys" = "N Surveys",
+        "N_Efforts" = "N Efforts"
+      ),
+      Value = as.character(.data$Value)
+    )
+  
+  # ----------------------------------------------------------
+  # 5. RETURN TABLE IF REQUESTED
+  # ----------------------------------------------------------
+  
+  if (OutputType == "Table") {
+    
+    detectionTable <- plotData |>
+      dplyr::select(
+        Species,
+        Year,
+        Value = Detection
+      )
+    
+    summaryTable <- summaryData |>
+      dplyr::select(
+        Species,
+        Year,
+        Value
+      )
+    
+    out <- dplyr::bind_rows(
+      detectionTable,
+      summaryTable
+    ) |>
+      tidyr::pivot_wider(
+        names_from = Year,
+        values_from = Value,
+        names_sort = TRUE
+      ) |>
+      dplyr::mutate(
+        Species = factor(
+          .data$Species,
+          levels = c(
+            speciesNames,
+            "N Surveys",
+            "N Efforts"
+          )
+        )
+      ) |>
+      dplyr::arrange(.data$Species) |>
+      dplyr::mutate(
+        Species = as.character(.data$Species)
+      )
+    
+    return(as.data.frame(out))
+  }
+  
+  # ----------------------------------------------------------
+  # 6. SET FIGURE ROW AND COLUMN ORDER
+  # ----------------------------------------------------------
+  
+  # ggplot displays y-axis levels from bottom to top
+  speciesLevels <- c(
+    "N Efforts",
+    "N Surveys",
+    rev(speciesNames)
+  )
+  
+  plotData <- plotData |>
+    dplyr::mutate(
+      Species = factor(
+        .data$Species,
+        levels = speciesLevels
+      ),
+      Year = factor(
+        .data$Year,
+        levels = surveyYears
+      )
+    )
+  
+  summaryData <- summaryData |>
+    dplyr::mutate(
+      Species = factor(
+        .data$Species,
+        levels = speciesLevels
+      ),
+      Year = factor(
+        .data$Year,
+        levels = surveyYears
+      )
+    )
+  
+  # ----------------------------------------------------------
+  # 7. CREATE DETECTION TIMELINE
+  # ----------------------------------------------------------
+  
+  p <- ggplot2::ggplot() +
+    
+    # Detection tiles
+    ggplot2::geom_tile(
+      data = plotData,
+      ggplot2::aes(
+        x = .data$Year,
+        y = .data$Species,
+        fill = .data$Status
+      ),
+      color = "white",
+      linewidth = 0.5
+    ) +
+    
+    # Y/N detection labels
+    ggplot2::geom_text(
+      data = plotData,
+      ggplot2::aes(
+        x = .data$Year,
+        y = .data$Species,
+        label = .data$Detection,
+        color = .data$Status
+      ),
+      size = 3.5
+    ) +
+    
+    # Survey and effort counts
+    ggplot2::geom_text(
+      data = summaryData,
+      ggplot2::aes(
+        x = .data$Year,
+        y = .data$Species,
+        label = .data$Value
+      ),
+      fontface = "bold",
+      size = 3.5
+    ) +
+    
+    # Detection colors
+    ggplot2::scale_fill_manual(
+      values = c(
+        "Detected" = "#277C78",
+        "Not detected" = "#E5E5E5"
+      ),
+      breaks = c("Detected", "Not detected"),
+      limits = c("Detected", "Not detected"),
+      drop = FALSE
+    ) +
+    
+    # Contrasting text colors
+    ggplot2::scale_color_manual(
+      values = c(
+        "Detected" = "white",
+        "Not detected" = "black"
+      ),
+      guide = "none"
+    ) +
+    
+    # Explicit axis ordering
+    ggplot2::scale_y_discrete(
+      limits = speciesLevels,
+      drop = FALSE
+    ) +
+    
+    ggplot2::scale_x_discrete(
+      limits = as.character(surveyYears),
+      drop = FALSE,
+      position = "top"
+    ) +
+    
+    # Figure labels
+    ggplot2::labs(
+      title = "Species Detection by Year",
+      subtitle = "Y = Detected; N = Not detected",
+      x = NULL,
+      y = NULL,
+      fill = "Detection Status",
+      caption = paste(
+        "Non-detection does not necessarily",
+        "indicate species absence."
+      ),
+      alt = paste(
+        "Species detection timeline for",
+        length(speciesNames),
+        "species across",
+        length(surveyYears),
+        "surveyed years.",
+        "Survey and effort totals appear below",
+        "the species detection history."
+      )
+    ) +
+    
+    # Figure theme
+    ggplot2::theme_minimal(base_size = 12) +
+    
+    ggplot2::theme(
+      panel.grid = ggplot2::element_blank(),
+      axis.text.y = ggplot2::element_text(
+        size = 10
+      ),
+      legend.position = "none",
+      plot.title = ggplot2::element_text(
+        face = "bold"
+      ),
+      plot.title.position = "plot",
+      plot.caption.position = "plot",
+      plot.caption = ggplot2::element_text(hjust = 0)
+    )
+  
+  return(p)
 }
 
 
