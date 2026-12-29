@@ -67,17 +67,18 @@ con <- FISHub_connect()
 
 ## Function reference
 
-| Function               | Purpose                                   |
-|------------------------|-------------------------------------------|
-| `FISHub_connect()`     | Connect to the FISHub database            |
-| `FISH_query()`         | Query survey, effort, and catch data      |
-| `effortSummary()`      | Summarize efforts                         |
-| `catchSummary()`       | Summarize catch                           |
-| `CPUE_byGear()`        | Calculate catch per unit effort by gear   |
-| `ageLengthSummary()`   | Summarize age and length data             |
-| `detectionByYear()`    | Summarize species detection by year       |
+| Function | Purpose |
+|----|----|
+| `FISHub_connect()` | Connect to the FISHub database |
+| `FISH_query()` | Query survey, effort, and catch data |
+| `problemSurveys()` | Retrieve surveys/efforts that were flagged as problems in query |
+| `effortSummary()` | Summarize efforts |
+| `catchSummary()` | Summarize catch |
+| `CPUE_byGear()` | Calculate catch per unit effort by gear |
+| `ageLengthSummary()` | Summarize age and length data |
+| `detectionByYear()` | Summarize species detection by year |
 | `lengthFreqByEffort()` | Summarize length-frequency data by effort |
-| `RSD()`                | Calculate relative stock density          |
+| `RSD()` | Calculate relative stock density |
 
 For detailed arguments and return values, use the function help pages,
 such as `?FISH_query` or `?RSD`, after loading MFA.
@@ -93,6 +94,25 @@ surveys <- FISH_query(
   QueryType = "Survey",
   SurveyCategory = "Status & Trends",
   Year = 2025
+)
+```
+
+Note any warning messages that identify problem surveys. To look at
+them, use `problemSurveys()`
+
+``` r
+problemSurveys(surveys)
+```
+
+To remove them, use `RemoveProblemSurveys = T`.
+
+``` r
+surveys <- FISH_query(
+  con,
+  QueryType = "Survey",
+  SurveyCategory = "Status & Trends",
+  Year = 2025,
+  RemoveProblemSurveys = T
 )
 ```
 

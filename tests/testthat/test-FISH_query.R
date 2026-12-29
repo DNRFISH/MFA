@@ -16,6 +16,7 @@ con<-FISHub_connect()
 # 13.FISH_query provides warning about catch discrepancy issues for survey flagged as 'Updated=No'
 # 14.FISH_query does NOT provide warning about catch discrepancy issues for survey flagged as 'Updated=Yes'
 # 15.FISH_query provides warning and prompts about extra status and trends efforts
+# 16.FISH_query removes problem surveys
 
 
 test_that("1.FISH_query rejects invalid queries", {
@@ -30,7 +31,7 @@ test_that("2.FISH_query works with default parameters", {
     FISH_query(con = con),
     warning = function(w) {
       if (grepl(
-        "DO NOT USE as part of S&T surveys|DO NOT USE THESE DATA UNTIL VERIFIED",
+        "DO NOT USE",
         conditionMessage(w)
       )) {
         invokeRestart("muffleWarning")
@@ -80,7 +81,7 @@ test_that("4.FISH_query applies individual filters", {
     FISH_query(con,QueryType = "Survey",FiscalYear = "2024/25"),
     warning = function(w) {
       if (grepl(
-        "DO NOT USE as part of S&T surveys|DO NOT USE THESE DATA UNTIL VERIFIED",
+        "DO NOT USE",
         conditionMessage(w)
       )) {
         invokeRestart("muffleWarning")
@@ -122,7 +123,7 @@ test_that("4.FISH_query applies individual filters", {
     FISH_query(con,QueryType = "Survey",FMU = "SLM"),
     warning = function(w) {
       if (grepl(
-        "DO NOT USE as part of S&T surveys|DO NOT USE THESE DATA UNTIL VERIFIED",
+        "DO NOT USE",
         conditionMessage(w)
        )) {
          invokeRestart("muffleWarning")
@@ -320,10 +321,28 @@ test_that("14.FISH_query does NOT provide warning about catch discrepancy issues
 test_that("15.FISH_query provides warning and prompts about extra status and trends efforts", {
   expect_warning(FISH_query(con,QueryType = "Survey",SurveyId = 2785),"DO NOT USE")
   expect_warning(result<-FISH_query(con,QueryType = "Catch",SurveyId = 2785),"DO NOT USE")
-  expect_warning(result2<-FISH_query(con,QueryType = "Catch",SurveyId = 2785,SurveyCategory = "Status & Trends"),"Extra efforts removed")
   expect_equal(nrow(result)-nrow(result2),3)
 })
 
+test_that("16.FISH_query removes problem surveys", {
+  expect_warning(result<-FISH_query(con,QueryType = "Catch",SurveyId = 2785),"DO NOT USE")
+  expect_message(result2<-FISH_query(con,QueryType = "Catch",SurveyId = 2785,RemoveProblemSurveys = T),"removed")
+  expect_equal(nrow(result)-nrow(result2),3)
+  
+  result <- withCallingHandlers(
+    FISH_query(con,SurveyCategory = "Status & Trends"),
+    warning = function(w) {
+      if (grepl(
+        "DO NOT USE",
+        conditionMessage(w)
+      )) {
+        invokeRestart("muffleWarning")
+      }
+    }
+  )
+  expect_message(result<-FISH_query(con,SurveyCategory = "Status & Trends",RemoveProblemSurveys = T),"removed")
+  expect_gt(nrow(result), 0)
+})
 
 # ------------------------------------------------------------
 # Close database connection

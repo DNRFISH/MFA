@@ -228,6 +228,96 @@ feedback_email <- paste0(
   )
 )
 
+#Create look up tables to help with flagging problem surveys
+surveyIssues <- problemSurveys(SummaryLevel = "Survey") |>
+  dplyr::group_by(SurveyId) |>
+  dplyr::summarise(
+    DataIssue = paste(unique(Issue), collapse = "; "),
+    .groups = "drop"
+  )
+
+effortIssues <- problemSurveys(SummaryLevel = "Effort") |>
+  dplyr::select(SurveyId, SurveyEffortKey) |>
+  dplyr::filter(!is.na(SurveyEffortKey)) |>
+  dplyr::distinct()
+
+# Apply consistent formatting to problematic survey IDs
+format_problem_surveys <- function(
+    table,
+    dat,
+    problem_ids = unique(surveyIssues$SurveyId)
+) {
+  
+  if (!"SurveyId" %in% names(dat)) {
+    return(table)
+  }
+  
+  if (!length(problem_ids)) {
+    return(table)
+  }
+  
+  DT::formatStyle(
+    table,
+    columns = "SurveyId",
+    target = "row",
+    backgroundColor = DT::styleEqual(
+      problem_ids,
+      rep("#fceee8", length(problem_ids))
+    ),
+    color = DT::styleEqual(
+      problem_ids,
+      rep("#903e1f", length(problem_ids))
+    ),
+    fontWeight = DT::styleEqual(
+      problem_ids,
+      rep("bold", length(problem_ids))
+    )
+  )
+}
+
+# Apply consistent formatting to problematic surveyEffort keys
+format_problem_efforts <- function(table, dat) {
+  
+  if (!"ProblemEffort" %in% names(dat)) {
+    return(table)
+  }
+  
+  DT::formatStyle(
+    table,
+    columns = "ProblemEffort",
+    target = "row",
+    backgroundColor = DT::styleEqual(
+      c(TRUE, FALSE),
+      c("#fceee8", "transparent")
+    ),
+    color = DT::styleEqual(
+      c(TRUE, FALSE),
+      c("#903e1f", "inherit")
+    ),
+    fontWeight = DT::styleEqual(
+      c(TRUE, FALSE),
+      c("bold", "normal")
+    )
+  )
+}
+
+problem_survey_note <- function(ids) {
+  
+  if (!any(ids %in% surveyIssues$SurveyId)) {
+    return(NULL)
+  }
+  
+  tags$p(
+    class = "mfa-note",
+    style = "margin-top: 8px;",
+    tags$span(
+      style = "color: #903e1f; font-weight: 700;",
+      "Red highlighting"
+    ),
+    " indicate surveys with known data issues."
+  )
+}
+##############################################################################################################################
 ui <- navbarPage(
   title = "MFA | Fisheries Data",
   id = "page",
@@ -274,6 +364,8 @@ ui <- navbarPage(
     .mfa-survey-chip { display:inline-block; padding:5px 9px; border:1px solid #b5d5d0; border-radius:7px; background:#eff8f5; color:var(--dnr-primary1); text-decoration:none !important; font-weight:600; }
     .mfa-survey-chip:hover { background:var(--dnr-primary2); color:#fff; border-color:var(--dnr-primary2); }
     .mfa-survey-chip:focus { outline:2px solid var(--dnr-graylight); outline-offset:2px; }
+    .mfa-survey-problem {background: #fceee8;border-color: #903e1f;color: #903e1f;font-weight: 700;}
+    .mfa-survey-problem:hover {background: #903e1f;border-color: #903e1f;color: #fff;}
     .dataTables_wrapper .dataTables_filter input, .dataTables_wrapper .dataTables_length select { border:1px solid #cbdada; border-radius:6px; }
     table.dataTable thead th { background:#eaf4f2; color:var(--dnr-primary1); border-bottom:2px solid var(--dnr-primary1) !important; }
     table.dataTable tbody tr.selected { background-color:#d9eee8 !important; }
@@ -335,7 +427,7 @@ ui <- navbarPage(
       // Shiny may finish binding the dynamic content after the modal becomes visible.
       setTimeout(typeset, 250);
     });
-  "))),
+  ")),
   # Add feedback link to the navigation bar
   tags$script(HTML(sprintf("
   $(document).ready(function() {
@@ -353,7 +445,7 @@ ui <- navbarPage(
   feedback.append(link);
   $('ul.navbar-nav').first().append(feedback);
   });
-                           ", feedback_email))),
+                           ", feedback_email)))),
   tabPanel("Read Me", value = "readme",
            fluidPage(
              div(class = "mfa-intro",
@@ -421,6 +513,15 @@ ui <- navbarPage(
                           selectInput("gear", "Gear type", gears, multiple = TRUE),
                           selectizeInput("species", "Species", choices = NULL, multiple = TRUE,
                                          options = list(placeholder = "All species; type to search")),
+                          checkboxInput(
+                            "remove_problem_surveys",
+                            "Exclude surveys with known data issues",
+                            value = FALSE
+                          ),
+                          p(
+                            class = "mfa-note",
+                            "Excludes surveys with known catch discrepancies or extra non-Status and Trends efforts."
+                          ),
                           actionButton("query", "Run query", class = "btn-primary", width = "100%"),
                           actionButton("reset_query", "Reset query", width = "100%"),
                           br(), br(),
@@ -454,9 +555,11 @@ ui <- navbarPage(
                           selectizeInput("effort_species_filter", "Species", choices = NULL, multiple = TRUE,
                                          options = list(placeholder = "All species in selected surveys; type to search")),
                           p(class = "mfa-note", "These filters apply to every analysis and to effort/catch data viewed or exported here. Species filtering excludes efforts without catches of the selected species; consider this when interpreting CPUE and other effort-based results."),
+                          checkboxInput("remove_problem_efforts","Exclude efforts with known data issues",value = FALSE),
+                          p(class = "mfa-note","Excludes flagged efforts while retaining unaffected efforts within each survey. Applies to data and analyses."),
                           actionButton("clear_effort_filters", "Clear filters", width = "100%"),
                           hr(),
-                          selectInput("data_type", "Data to view", c("Effort data" = "Efforts", "Effort summary" = "EffortSummary", "Catch data" = "Catch")),
+                          selectInput("data_type", "Data to view", c("Effort data" = "Efforts", "Effort summary" = "EffortSummary", "Catch data" = "Catch","Known data issues" = "ProblemSurveys")),
                           conditionalPanel("input.data_type == 'EffortSummary'",
                                            checkboxInput("aggregate_effort", "Aggregate across surveys", FALSE),
                                            p(class = "mfa-note", "When checked, effort is summarized across surveys by gear type and measurement unit.")),
@@ -525,6 +628,8 @@ ui <- navbarPage(
            )
   )
 )
+
+##############################################################################################################################
 
 server <- function(input, output, session) {
   con <- reactiveVal(NULL)
@@ -633,6 +738,7 @@ server <- function(input, output, session) {
   viewed_type <- reactiveVal(NULL)
   
   pending_browse_species <- reactiveVal(NULL)
+  analysis_problem_ids <- reactiveVal(integer(0))
   
   # Lightweight active-waterbody metadata, collected once per connection.
   # Names are suggestions only; typed partial names are also valid filters.
@@ -868,20 +974,62 @@ server <- function(input, output, session) {
   observeEvent(input$clear_effort_filters, {
     updateSelectInput(session, "effort_gear_filter", selected = character(0))
     updateSelectizeInput(session, "effort_species_filter", selected = character(0))
+    updateCheckboxInput(session,"remove_problem_efforts",value = FALSE)
   })
   active_filters <- reactive({
-    list(gear = if (length(input$effort_gear_filter)) input$effort_gear_filter else NULL,
-         species = if (length(input$effort_species_filter)) trimws(input$effort_species_filter[nzchar(trimws(input$effort_species_filter))]) else NULL)
+    
+    list(
+      gear = if (length(input$effort_gear_filter)) {
+        input$effort_gear_filter
+      } else NULL,
+      
+      species = if (length(input$effort_species_filter)) {
+        trimws(
+          input$effort_species_filter[
+            nzchar(trimws(input$effort_species_filter))
+          ]
+        )
+      } else NULL,
+      
+      remove_problem_efforts = isTRUE(
+        input$remove_problem_efforts
+      )
+    )
+    
   })
   output$active_effort_filters <- renderUI({
+    
     f <- active_filters()
-    if (!length(f$gear) && !length(f$species))
-      return(p(class = "mfa-note", "Gear and species: all (change on Catch and Effort Data)."))
+    
     tagList(
       p(class = "mfa-note", strong("Active data filters")),
-      if (length(f$gear)) p(class = "mfa-note", "Gear: ", paste(f$gear, collapse = ", ")),
-      if (length(f$species)) p(class = "mfa-note", "Species: ", paste(f$species, collapse = ", ")),
-      p(class = "mfa-note", "Change filters on Catch and Effort Data.")
+      
+      p(
+        class = "mfa-note",
+        "Gear: ",
+        if (length(f$gear)) paste(f$gear, collapse = ",") else "All"
+      ),
+      
+      p(
+        class = "mfa-note",
+        "Species: ",
+        if (length(f$species)) paste(f$species, collapse = ",") else "All"
+      ),
+      
+      p(
+        class = "mfa-note",
+        "Flagged efforts: ",
+        if (f$remove_problem_efforts) {
+          strong("Excluded")
+        } else {
+          "Included (subject to standard query rules)"
+        }
+      ),
+      
+      p(
+        class = "mfa-note",
+        "Change filters on Catch and Effort Data."
+      )
     )
   })
   
@@ -897,21 +1045,92 @@ server <- function(input, output, session) {
          warnings = unique(sub("^WARNING: ", "", notes[startsWith(notes, "WARNING:")])))
   }
   
+  # Customize R-specific warnings for Shiny users
+  customize_warning <- function(warning_text) {
+    
+    warning_text <- htmltools::htmlEscape(warning_text)
+    
+    if (grepl("problemSurveys()", warning_text, fixed = TRUE)) {
+      
+      lines <- strsplit(warning_text, "\n", fixed = TRUE)[[1]]
+      
+      lines <- lines[
+        !grepl("problemSurveys|RemoveProblemSurveys", lines)
+      ]
+      
+      warning_text <- trimws(paste(lines, collapse = "\n"))
+    }
+    
+    warning_text
+  }
   show_warnings <- function(warnings, title = "MFA data warnings") {
+    
     warnings <- unique(warnings[nzchar(warnings)])
+    
     if (!length(warnings)) return(invisible(NULL))
+    
+    # Determine whether data issue instructions are needed
+    has_problem_surveys <- any(
+      grepl("problemSurveys()", warnings, fixed = TRUE)
+    )
+    
+    # Customize individual warnings
+    warnings <- unique(vapply(
+      warnings,
+      customize_warning,
+      FUN.VALUE = character(1),
+      USE.NAMES = FALSE
+    ))
+    
     showModal(modalDialog(
       title = title,
-      tagList(
-        tags$p(tags$strong("Development notice: "), "MFA and this application are still in development. Be alert for potential errors and notify the MFA team if you find any."),
-        tags$hr(),
-        tags$div(class = "mfa-warning-list",
-                 lapply(seq_along(warnings), function(i) tags$div(
-                   class = "mfa-warning-item",
-                   tags$p(style = "white-space: pre-wrap; margin: 0;", warnings[[i]])
-                 ))
-        )
+      
+      tags$div(
+        class = "mfa-warning-list",
+        
+        # Display individual warnings
+        lapply(warnings, function(w) {
+          tags$div(
+            class = "mfa-warning-item",
+            tags$p(
+              style = "white-space: pre-wrap; margin: 0;",
+              HTML(w)
+            )
+          )
+        }),
+        
+        # Display shared instructions only once
+        if (has_problem_surveys) {
+          tagList(
+            tags$hr(),
+            
+            tags$p(
+              "Surveys with known data issues are identified by ",
+              tags$strong(
+                style = "color:#903e1f;",
+                "bold and red highlighting"
+              ),
+              ". To identify specific flagged efforts, select ",
+              tags$strong("Known data issues"),
+              " on the Catch and Effort Data page and click Load data."
+            ),
+            
+            tags$p(
+              "To exclude only flagged efforts from data and analyses, check ",
+              tags$strong("Exclude efforts with known data issues"),
+              " on the Catch and Effort Data page."
+            ),
+            
+            tags$p(
+              "To exclude entire surveys, check ",
+              tags$strong("Exclude surveys with known data issues"),
+              " on the Browse Surveys page before running a query, ",
+              "or remove individual surveys from your selection."
+            )
+          )
+        }
       ),
+      
       easyClose = TRUE,
       footer = modalButton("Close"),
       size = "m"
@@ -925,19 +1144,48 @@ server <- function(input, output, session) {
     }
   }
   
+  
   survey_links <- function(ids) {
-    tags$div(style = "display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto;",
-             lapply(ids, function(id) {
-               tags$a(
-                 as.character(id), " \u00d7",
-                 href = "#",
-                 title = paste("Remove survey", id),
-                 class = "mfa-survey-chip",
-                 onclick = sprintf("Shiny.setInputValue('remove_survey_id', '%s', {priority: 'event'}); return false;", id)
-               )
-             })
+    
+    tags$div(
+      style = "display: flex; flex-wrap: wrap; gap: 6px;
+             max-height: 220px; overflow-y: auto;",
+      
+      lapply(ids, function(id) {
+        
+        # Identify known issues for this survey
+        issue <- surveyIssues$DataIssue[
+          match(id, surveyIssues$SurveyId)
+        ]
+        
+        flagged <- !is.na(issue)
+        
+        tags$a(
+          as.character(id), " \u00d7",
+          href = "#",
+          
+          title = if (flagged) {
+            paste0(issue, " | Click to remove survey")
+          } else {
+            paste("Remove survey", id)
+          },
+          
+          class = if (flagged) {
+            "mfa-survey-chip mfa-survey-problem"
+          } else {
+            "mfa-survey-chip"
+          },
+          
+          onclick = sprintf(
+            "Shiny.setInputValue('remove_survey_id', '%s',
+          {priority: 'event'}); return false;",
+            id
+          )
+        )
+      })
     )
   }
+  
   
   observeEvent(input$query, {
     if (!connect_fishub()) {
@@ -976,7 +1224,8 @@ server <- function(input, output, session) {
                    Year = parse_years(input$year),
                    FiscalYear = if (length(input$fiscal_year)) input$fiscal_year else NULL,
                    GearType = if (length(input$gear)) input$gear else NULL,
-                   Species = if (length(input$species)) input$species else NULL)
+                   Species = if (length(input$species)) input$species else NULL,
+                   RemoveProblemSurveys = isTRUE(input$remove_problem_surveys))
       result <- capture_mfa(do.call(MFA::FISH_query, args))
       queried(result$data)
       show_messages(result$notes)
@@ -990,13 +1239,26 @@ server <- function(input, output, session) {
   output$query_summary <- renderUI({
     dat <- queried()
     if (is.null(dat)) return(p("Run a query to see matching records."))
-    tags$p(tags$strong(format(nrow(dat), big.mark = ",")), " rows; ",
-           tags$strong(length(unique(dat$SurveyId))), " unique surveys")
+    tagList(
+      tags$p(
+        tags$strong(format(nrow(dat), big.mark = ",")),
+        " rows; ",
+        tags$strong(length(unique(dat$SurveyId))),
+        " unique surveys"
+      ),
+      problem_survey_note(dat$SurveyId)
+    )
   })
+  
   output$survey_table <- renderDT({
     req(queried())
     
-    dat <- queried()
+    dat <- queried() |>
+      dplyr::left_join(surveyIssues, by = "SurveyId") |>
+      dplyr::mutate(
+        ProblemSurvey = !is.na(DataIssue),
+        DataIssue = dplyr::coalesce(DataIssue, "")
+      )
     
     # Adjust table height based on number of records
     table_height <- paste0(
@@ -1004,7 +1266,7 @@ server <- function(input, output, session) {
       "px"
     )
     
-    datatable(
+    out<-datatable(
       dat,
       selection = list(mode = "multiple", selected = NULL),
       filter = "top",
@@ -1016,10 +1278,35 @@ server <- function(input, output, session) {
         scrollCollapse = FALSE,
         scroller = TRUE,
         deferRender = TRUE,
-        dom = "fti"
+        dom = "fti",
+        columnDefs = list(
+          list(
+            targets = which(names(dat) == "ProblemSurvey"),
+            visible = FALSE
+          )
+        )
       )
-    )
+    ) |>
+      DT::formatStyle(
+        columns = "ProblemSurvey",
+        target = "row",
+        backgroundColor = DT::styleEqual(
+          c(TRUE, FALSE),
+          c("#fceee8", "transparent")
+        ),
+        color = DT::styleEqual(
+          c(TRUE, FALSE),
+          c("#903e1f", "inherit")
+        ),
+        fontWeight = DT::styleEqual(
+          c(TRUE, FALSE),
+          c("bold", "normal")
+        )
+      )
+    out
+    
   }, server = TRUE)
+  
   output$add_survey_buttons <- renderUI({
     dat <- queried()
     if (is.null(dat) || !nrow(dat)) return(NULL)
@@ -1074,17 +1361,35 @@ server <- function(input, output, session) {
     ids <- selected_ids()
     if (!length(ids)) return(p("No surveys added yet."))
     tagList(p(strong(length(ids)), " surveys selected (click a number to remove):"),
-            survey_links(ids))
+            survey_links(ids),
+            problem_survey_note(ids))
   })
   output$data_selected_summary <- renderUI({
     ids <- selected_ids()
-    if (!length(ids)) return(p("No surveys selected. Add surveys on Browse Surveys."))
-    tagList(p(strong(length(ids)), " selected surveys:"), survey_links(ids))
+    
+    if (!length(ids)) {
+      return(p("No surveys selected. Add surveys on Browse Surveys."))
+    }
+    
+    tagList(
+      p(strong(length(ids)), " selected surveys:"),
+      survey_links(ids),
+      problem_survey_note(ids)
+    )
   })
+  
   output$selected_summary <- renderUI({
     ids <- selected_ids()
-    if (!length(ids)) p("No surveys selected. Return to Browse Surveys to add surveys.")
-    else tagList(p(strong(length(ids)), " selected surveys:"), survey_links(ids))
+    
+    if (!length(ids)) {
+      return(p("No surveys selected. Return to Browse Surveys to add surveys."))
+    }
+    
+    tagList(
+      p(strong(length(ids)), " selected surveys:"),
+      survey_links(ids),
+      problem_survey_note(ids)
+    )
   })
   observeEvent(selected_ids(), {
     viewed_data(NULL)
@@ -1101,19 +1406,55 @@ server <- function(input, output, session) {
     for (id in c("fmu", "water_type", "category", "purpose","survey_protocol","fiscal_year","gear"))
       updateSelectInput(session, id, selected = character(0))
     queried(NULL)
+    updateCheckboxInput(session,"remove_problem_surveys",value = FALSE)
   })
   
   # Cache keys include filters so a change cannot reuse an unfiltered query.
   cache <- new.env(parent = emptyenv())
-  fetch_data <- function(db, type, ids, purpose, gear = NULL, species = NULL, legal_sizes = NULL) {
-    key <- paste(type, paste(sort(ids), collapse = ","), purpose %||% "",
-                 paste(sort(gear), collapse = ","), paste(sort(species), collapse = ","),
-                 paste(names(legal_sizes), legal_sizes, collapse = ","), sep = "|")
-    if (exists(key, envir = cache, inherits = FALSE)) return(get(key, envir = cache))
-    args <- list(con = db, QueryType = type, SurveyId = ids, SurveyPurpose = purpose,
-                 GearType = gear, Species = species, Special_Legal_Sizes = legal_sizes)
-    val <- capture_mfa(do.call(MFA::FISH_query, args))
+  
+  fetch_data <- function(
+    db,
+    type,
+    ids,
+    purpose,
+    gear = NULL,
+    species = NULL,
+    legal_sizes = NULL,
+    remove_problem_efforts = FALSE
+  ) {
+    
+    key <- paste(
+      type,
+      paste(sort(ids), collapse = ","),
+      purpose %||% "",
+      paste(sort(gear), collapse = ","),
+      paste(sort(species), collapse = ","),
+      paste(names(legal_sizes), legal_sizes, collapse = ","),
+      remove_problem_efforts,
+      sep = "|"
+    )
+    
+    if (exists(key, envir = cache, inherits = FALSE)) {
+      return(get(key, envir = cache))
+    }
+    
+    args <- list(
+      con = db,
+      QueryType = type,
+      SurveyId = ids,
+      SurveyPurpose = purpose,
+      GearType = gear,
+      Species = species,
+      Special_Legal_Sizes = legal_sizes,
+      RemoveProblemSurveys = remove_problem_efforts
+    )
+    
+    val <- capture_mfa(
+      do.call(MFA::FISH_query, args)
+    )
+    
     assign(key, val, envir = cache)
+    
     val
   }
   `%||%` <- function(x, y) if (is.null(x)) y else x
@@ -1124,6 +1465,7 @@ server <- function(input, output, session) {
     viewed_type(NULL)
     analysis_result(NULL)
     analysis_kind(NULL)
+    analysis_problem_ids(integer(0))
   }, ignoreInit = TRUE)
   
   # Aggregation changes require reloading the displayed summary.
@@ -1148,17 +1490,90 @@ server <- function(input, output, session) {
       tryCatch({
         type <- input$data_type
         filters <- active_filters()
+        # Display known data issues for selected surveys
+        if (identical(type, "ProblemSurveys")) {
+          
+          displayed <- MFA::problemSurveys(
+            SurveyId = ids,
+            SummaryLevel = "Effort"
+          )
+          
+          viewed_data(displayed)
+          viewed_type("Known data issues")
+          
+          if (!nrow(displayed)) {
+            showNotification(
+              "No known data issues for the selected surveys.",
+              type = "message",
+              duration = 5
+            )
+          }
+          
+          incProgress(1)
+          return(invisible(NULL))
+        }
         source_type <- if (identical(type, "EffortSummary")) "Efforts" else type
-        source <- fetch_data(con(), source_type, ids, NULL, filters$gear, filters$species)
+        source <- fetch_data(
+          con(),
+          source_type,
+          ids,
+          NULL,
+          filters$gear,
+          filters$species,
+          remove_problem_efforts = filters$remove_problem_efforts
+        )
+        
         if (identical(type, "EffortSummary")) {
+          
           summary <- capture_mfa(MFA::effortSummary(
-            source$data, Aggregate = isTRUE(input$aggregate_effort)
+            source$data,
+            Aggregate = isTRUE(input$aggregate_effort)
           ))
+          
           displayed <- summary$data
+          
+          # Identify flagged efforts that contributed to the summary
+          flagged_efforts <- source$data |>
+            dplyr::semi_join(
+              effortIssues,
+              by = c("SurveyId", "SurveyEffortKey"),
+              na_matches = "never"
+            )
+          
+          # Match the grouping level of the effort summary
+          group_cols <- if (isTRUE(input$aggregate_effort)) {
+            c("GearType", "Unit")
+          } else {
+            c("SurveyId", "GearType", "Unit")
+          }
+          
+          group_cols <- intersect(
+            group_cols,
+            intersect(names(displayed), names(flagged_efforts))
+          )
+          
+          # Identify summary rows containing flagged efforts
+          flagged_groups <- flagged_efforts |>
+            dplyr::select(dplyr::all_of(group_cols)) |>
+            dplyr::distinct() |>
+            dplyr::mutate(ProblemEffort = TRUE)
+          
+          displayed <- displayed |>
+            dplyr::left_join(
+              flagged_groups,
+              by = group_cols
+            ) |>
+            dplyr::mutate(
+              ProblemEffort = dplyr::coalesce(
+                ProblemEffort, FALSE
+              )
+            )
+          
           label <- "Effort summary"
           notes <- c(source$notes, summary$notes)
           warnings <- c(source$warnings, summary$warnings)
-        } else {
+          
+        }else {
           displayed <- source$data
           label <- type
           notes <- source$notes
@@ -1172,23 +1587,94 @@ server <- function(input, output, session) {
       }, error = function(e) showNotification(paste("Data query failed:", conditionMessage(e)), type = "error", duration = NULL))
     })
   })
+  
   output$data_summary <- renderUI({
+    
     dat <- viewed_data()
+    
     if (is.null(dat)) return(NULL)
-    p(strong(format(nrow(dat), big.mark = ",")), " ", viewed_type(), " records")
+    
+    has_issues <- FALSE
+    
+    if ("ProblemEffort" %in% names(dat)) {
+      
+      has_issues <- any(dat$ProblemEffort, na.rm = TRUE)
+      
+    } else if (
+      all(c("SurveyId", "SurveyEffortKey") %in% names(dat))
+    ) {
+      
+      has_issues <- nrow(
+        dplyr::semi_join(
+          dat,
+          effortIssues,
+          by = c("SurveyId", "SurveyEffortKey"),
+          na_matches = "never"
+        )
+      ) > 0
+      
+    }
+    
+    tagList(
+      p(
+        strong(format(nrow(dat), big.mark = ",")),
+        " ", viewed_type(), " records"
+      ),
+      
+      if (has_issues) {
+        p(
+          class = "mfa-note",
+          tags$span(
+            style = "color:#903e1f; font-weight:700;",
+            "Bold and red highlighted rows"
+          ),
+          if (identical(viewed_type(), "Effort summary")) {
+            " include one or more efforts with known data issues."
+          } else {
+            " indicates efforts with known data issues."
+          }
+        )
+      }
+    )
+    
   })
+  
+  
+  
   output$data_table <- renderDT({
+    
     req(viewed_data())
     
     dat <- viewed_data()
     
-    # Adjust table height based on number of records
+    # Identify problematic individual efforts
+    if (
+      all(c("SurveyId", "SurveyEffortKey") %in% names(dat)) &&
+      !"ProblemEffort" %in% names(dat)
+    ) {
+      
+      dat <- dat |>
+        dplyr::left_join(
+          effortIssues |>
+            dplyr::mutate(ProblemEffort = TRUE),
+          by = c("SurveyId", "SurveyEffortKey"),
+          na_matches = "never"
+        ) |>
+        dplyr::mutate(
+          ProblemEffort = dplyr::coalesce(
+            ProblemEffort, FALSE
+          )
+        )
+    }
+    
+    has_flags <- "ProblemEffort" %in% names(dat)
+    
     table_height <- paste0(
       min(500, max(100, nrow(dat) * 40 + 25)),
       "px"
     )
     
-    datatable(
+    out <- datatable(
       dat,
       filter = "top",
       extensions = "Scroller",
@@ -1199,10 +1685,26 @@ server <- function(input, output, session) {
         scrollCollapse = FALSE,
         scroller = TRUE,
         deferRender = TRUE,
-        dom = "fti"
+        dom = "fti",
+        columnDefs = if (has_flags) {
+          list(
+            list(
+              targets = which(names(dat) == "ProblemEffort"),
+              visible = FALSE,
+              searchable = FALSE
+            )
+          )
+        } else {
+          list()
+        }
       )
     )
+    
+    format_problem_efforts(out, dat)
+    
   }, server = TRUE)
+  
+  
   output$data_export_ui <- renderUI({
     if (is.null(viewed_data())) return(NULL)
     downloadButton("export_viewed_data", paste("Download", viewed_type(), "CSV"))
@@ -1286,6 +1788,7 @@ server <- function(input, output, session) {
     analysis_result(NULL)
     analysis_kind(NULL)
     analysis_error("")
+    analysis_problem_ids(integer(0))
     withProgress(message = "Running MFA analysis", value = 0, {
       tryCatch({
         ids <- selected_ids()
@@ -1326,12 +1829,28 @@ server <- function(input, output, session) {
           legal_override <- stats::setNames(sizes, species)
         }
         
-        # A legal-size override changes N_legal in FISH_query's catch output,
-        # so it must be included in the query cache key and the query rerun.
-        source <- fetch_data(db, if (needs_effort) "Efforts" else "Catch",
-                             ids = ids, purpose = purpose,
-                             gear = filters$gear, species = filters$species,
-                             legal_sizes = legal_override)
+        #update with legal override or filters
+        source <- fetch_data(
+          db,
+          if (needs_effort) "Efforts" else "Catch",
+          ids = ids,
+          purpose = purpose,
+          gear = filters$gear,
+          species = filters$species,
+          legal_sizes = legal_override,
+          remove_problem_efforts = filters$remove_problem_efforts
+        )
+        # Identify surveys with flagged efforts remaining in the analysis data
+        analysis_problem_ids(
+          source$data |>
+            dplyr::semi_join(
+              effortIssues,
+              by = c("SurveyId", "SurveyEffortKey"),
+              na_matches = "never"
+            ) |>
+            dplyr::distinct(SurveyId) |>
+            dplyr::pull(SurveyId)
+        )
         
         # Verify that all specified species occur in the returned catch data
         if (!is.null(legal_override)) {
@@ -1376,7 +1895,10 @@ server <- function(input, output, session) {
         show_messages(c(source$notes, result$notes))
         show_warnings(c(source$warnings, result$warnings), "Analysis warnings")
         incProgress(.5)
-      }, error = function(e) analysis_error(conditionMessage(e)))
+      }, error = function(e) {
+        analysis_error(conditionMessage(e))
+        message("Analysis failed: ", conditionMessage(e))
+      })
     })
     if (nzchar(analysis_error())) {
       showNotification(paste("Analysis failed:", analysis_error()), type = "error", duration = NULL)
@@ -1385,10 +1907,35 @@ server <- function(input, output, session) {
     }
   })
   output$analysis_results <- renderUI({
-    if (identical(analysis_kind(), "figure") && !is.null(analysis_result())) {
+    
+    if (identical(analysis_kind(), "figure") &&
+        !is.null(analysis_result())) {
+      
       plotOutput("analysis_plot", height = "520px")
-    } else if (identical(analysis_kind(), "table") && !is.null(analysis_result())) {
-      DTOutput("analysis_table")
+      
+    } else if (identical(analysis_kind(), "table") &&
+               !is.null(analysis_result())) {
+      
+      dat <- analysis_result()
+      
+      tagList(
+        if (
+          "SurveyId" %in% names(dat) &&
+          any(dat$SurveyId %in% analysis_problem_ids())
+        ) {
+          tags$p(
+            class = "mfa-note",
+            tags$span(
+              style = "color:#903e1f; font-weight:700;",
+              "Highlighted rows"
+            ),
+            " identify surveys with flagged efforts remaining in the analysis input."
+          )
+        },
+        
+        DTOutput("analysis_table")
+      )
+      
     } else {
       NULL
     }
@@ -1429,6 +1976,13 @@ server <- function(input, output, session) {
     if (length(cpue_cols)) {
       out <- DT::formatRound(out, cpue_cols, digits = 2)
     }
+    
+    # Highlight surveys with known data issues
+    out <- format_problem_surveys(
+      out,
+      dat,
+      problem_ids = analysis_problem_ids()
+    )
     
     # Return formatted table
     out

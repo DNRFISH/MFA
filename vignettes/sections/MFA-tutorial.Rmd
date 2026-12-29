@@ -13,6 +13,7 @@ con <- FISHub_connect()
 |---|---|
 | `FISHub_connect()` | Connect to the FISHub database |
 | `FISH_query()` | Query survey, effort, and catch data |
+| `problemSurveys()` | Retrieve surveys/efforts that were flagged as problems in query |
 | `effortSummary()` | Summarize efforts |
 | `catchSummary()` | Summarize catch |
 | `CPUE_byGear()` | Calculate catch per unit effort by gear |
@@ -33,6 +34,22 @@ surveys <- FISH_query(
   QueryType = "Survey",
   SurveyCategory = "Status & Trends",
   Year = 2025
+)
+```
+
+Note any warning messages that identify problem surveys. To look at them, use `problemSurveys()`
+```{r eval=FALSE}
+problemSurveys(surveys)
+```
+
+To remove them, use `RemoveProblemSurveys = T`.
+```{r eval=FALSE}
+surveys <- FISH_query(
+  con,
+  QueryType = "Survey",
+  SurveyCategory = "Status & Trends",
+  Year = 2025,
+  RemoveProblemSurveys = T
 )
 ```
 

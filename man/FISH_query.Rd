@@ -20,7 +20,8 @@ FISH_query(
   FiscalYear = NULL,
   GearType = NULL,
   Species = NULL,
-  Special_Legal_Sizes = NULL
+  Special_Legal_Sizes = NULL,
+  RemoveProblemSurveys = FALSE
 )
 }
 \arguments{
@@ -124,6 +125,14 @@ table and values must be legal sizes in inches. For example,
 \code{c("Largemouth Bass" = 10, "Brook Trout" = 12)} will replace the
 default legal sizes for those species. Species not included in this
 vector retain their default legal size, if one is defined.}
+
+\item{RemoveProblemSurveys}{Logical. If TRUE, surveys or survey
+efforts identified as having known data issues by
+\code{problemSurveys()} are excluded from the query results.
+For survey queries, entire surveys are excluded. For catch
+and effort queries, only flagged survey efforts are excluded.
+If FALSE (default), flagged data are retained and warnings
+are issued.}
 }
 \value{
 A data frame containing the requested FISHub data. The structure of the

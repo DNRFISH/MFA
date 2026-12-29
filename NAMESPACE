@@ -9,6 +9,7 @@ export(catchSummary)
 export(detectionByYear)
 export(effortSummary)
 export(lengthFreqByEffort)
+export(problemSurveys)
 export(run_MFA_app)
 import(DT)
 importFrom(dplyr,

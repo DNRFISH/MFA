@@ -106,6 +106,13 @@
 #'   default legal sizes for those species. Species not included in this
 #'   vector retain their default legal size, if one is defined.
 #'   
+#' @param RemoveProblemSurveys  Logical. If TRUE, surveys or survey
+#'   efforts identified as having known data issues by
+#'   \code{problemSurveys()} are excluded from the query results.
+#'   For survey queries, entire surveys are excluded. For catch
+#'   and effort queries, only flagged survey efforts are excluded.
+#'   If FALSE (default), flagged data are retained and warnings
+#'   are issued.
 #'   
 #' @details
 #' `FISH_query()` dynamically queries FISHub using the supplied filters and
@@ -210,7 +217,8 @@ FISH_query <- function(con,
                        FiscalYear=NULL,
                        GearType=NULL,
                        Species=NULL,
-                       Special_Legal_Sizes = NULL) {
+                       Special_Legal_Sizes = NULL,
+                       RemoveProblemSurveys = FALSE) {
 
   #check to confirm query type is valid
   if (!QueryType %in% c("Survey", "Efforts", "Catch")) {
@@ -485,112 +493,80 @@ FISH_query <- function(con,
 
   
   ##############################################################################
-  ###look for catch discrepancies (see issue #17)
+  # Identify known survey and effort issues
   ##############################################################################
-  #filter out updated discrepancies
-  Catch_discrepancies_clean<-Catch_discrepancies |> 
-    filter(Updated=="No"|is.na(Updated)) |> 
-    mutate(SurveyId=as.integer(SurveyId))
   
-  if(QueryType=="Survey"){
-    catchDiscrepancy <- outDat |>
-      dplyr::semi_join(
-        Catch_discrepancies_clean,
-      by = c("SurveyId"))
-
-      if (nrow(catchDiscrepancy) > 0) {
-        warning(
-          "DO NOT USE THESE DATA UNTIL VERIFIED!!!",
-          "\n\nThe following SurveyIDs were identified with catch discrepancies: \n\n",
-          paste0(paste(sort(catchDiscrepancy$SurveyId)),collapse = ", "),
-          "\n\nSee data(Catch_discrepancies) for reference. Contact MFA team for more information.",
-          "\n\nWARNED YOU HAVE BEEN"
-        )
-      }
-
-    }else{
-      catchDiscrepancy <- outDat |>
-        dplyr::semi_join(
-          Catch_discrepancies_clean,
-          by = c("SurveyId","SurveyEffortKey")
-          )|>
-        select(SurveyId,SurveyEffortKey)|>
-        unique()
-
-        if (nrow(catchDiscrepancy) > 0) {
-          warning(
-            "DO NOT USE THESE DATA UNTIL VERIFIED!!!",
-            "\n\nThe following SurveyID-SurveyEffortKey combinations were identified with catch discrepancies: \n\n",
-            catchDiscrepancy |>
-              arrange(SurveyId, SurveyEffortKey) |>
-              with(paste(paste(SurveyId, SurveyEffortKey, sep = "-"), collapse = ", ")),
-            "\n\nSee data(Catch_discrepancies) for reference. Contact MFA team for more information.",
-            "\n\nWARNED YOU HAVE BEEN"
-          )
-        }
-      }
-
-
-
-
-
+  issues <- problemSurveys(
+    data = outDat,
+    SummaryLevel = if (QueryType == "Survey") "Survey" else "Effort"
+  )
 
   ##############################################################################
-  ###status and trends surveys with extra efforts (see issue #19)
+  # Remove problematic surveys or efforts if requested
   ##############################################################################
-  #if it's a survey query, just print the warning; no catch/effort data exported yet, so not an issue
-  if(QueryType=="Survey"){
-    #flag surveys
-    SnT_extraEfforts_Surveys <- outDat |>
-      mutate(SurveyId=SurveyId)|>
-      dplyr::semi_join(
-        Status_and_Trends_extra_efforts,
-        by = c("SurveyId"))
-
-      if (nrow(SnT_extraEfforts_Surveys) > 0) {
-        warning(
-          "The following SurveyIDs were identified as S&T surveys with extra (non S&T) efforts: \n\n",
-          paste(paste(sort(SnT_extraEfforts_Surveys$SurveyId)),collapse = ", "),
-          "\n\nDO NOT USE as part of S&T surveys. Use SurveyCategory='Status & Trends' to filter out.",
-          "\nSee data(Status_and_Trends_extra_efforts) for reference. Contact MFA team for more information."
-        )
-      }
-  }else{
-    #get extra survey-effort keys
-    SnT_extraEfforts <- outDat |>
-      mutate(SurveyId=SurveyId)|>
-      dplyr::semi_join(
-        Status_and_Trends_extra_efforts,
-        by = c("SurveyId","SurveyEffortKey") #didn't both with species since the codes are slightly different
-      )|>
-      select(SurveyId,SurveyEffortKey)|>
-      unique()
-
-    if (nrow(SnT_extraEfforts) > 0) {
-      #if it's a S&T survey, filter out the extra surveys and print a warning
-      if(isTRUE(SurveyCategory == "Status & Trends") ||
-         isTRUE(SurveyPurpose == "Status & Trends")){
-          outDat<-outDat |>
-            mutate(SurveyId=SurveyId)|>
-            dplyr::anti_join(
-              Status_and_Trends_extra_efforts,
-              by = c("SurveyId","SurveyEffortKey") #didn't both with species since the codes are slightly different
-            )
-          warning("Extra efforts removed from query: ",
-                  SnT_extraEfforts |>
-                    arrange(SurveyId, SurveyEffortKey) |>
-                    with(paste(paste(SurveyId, SurveyEffortKey, sep = "-"), collapse = ", "))
-                  )
-      }else{
-        warning("The following SurveyID-SurveyEffortKey combinations were identified as S&T surveys with extra (non S&T) efforts:\n\n",
-                SnT_extraEfforts |>
-                  arrange(SurveyId, SurveyEffortKey) |>
-                  with(paste(paste(SurveyId, SurveyEffortKey, sep = "-"), collapse = ", ")),
-                "\n\nDO NOT USE as part of S&T surveys. Use SurveyCategory='Status & Trends' to filter out.",
-                "\n\nWARNED YOU HAVE BEEN")
-      }
+  
+  if (isTRUE(RemoveProblemSurveys) && nrow(issues) > 0) {
+    
+    joinCols <- if (QueryType == "Survey") {
+      "SurveyId"
+    } else {
+      c("SurveyId", "SurveyEffortKey")
     }
+    
+    outDat <- outDat |>
+      dplyr::anti_join(
+        issues,
+        by = joinCols,
+        na_matches = "never"
+      )
+    
+    message(
+      dplyr::n_distinct(issues$SurveyId),
+      if (QueryType == "Survey") {
+        " flagged surveys removed from query results."
+      } else {
+        " flagged survey efforts removed from query results."
+      }
+    )
+    
+    # Clear issues to prevent redundant downstream warnings
+    issues <- issues[0, ]
   }
+  ##############################################################################
+  # Catch discrepancies (issue #17)
+  ##############################################################################
+  catchDiscrepancy <- issues |>
+    dplyr::filter(Issue == "Catch discrepancy")
+
+  
+  if (nrow(catchDiscrepancy) > 0) {
+    warning(
+      dplyr::n_distinct(catchDiscrepancy$SurveyId),
+      " survey(s) identified with catch discrepancies.\n",
+      "DO NOT USE THESE DATA UNTIL VERIFIED.\n",
+      "Use problemSurveys() function with your query output to see what surveys/efforts are flagged.\n",
+      "Use 'RemoveProblemSurveys=T' in FISH_query() to remove from query.",
+      call. = FALSE
+    )
+  }
+  
+  ##############################################################################
+  # Status and Trends extra efforts (issue #19)
+  ##############################################################################
+  SnT_extraEfforts <- issues |>
+    dplyr::filter(Issue == "Extra S&T effort")
+  
+  if (nrow(SnT_extraEfforts) > 0) {
+    warning(
+      dplyr::n_distinct(SnT_extraEfforts$SurveyId),
+      " survey(s) identified with extra non-S&T efforts.\n",
+      "DO NOT USE AS STATUS AND TRENDS SURVEY\n",
+      "Use problemSurveys() function with your query output to see what surveys/efforts are flagged.\n",
+      "Use 'RemoveProblemSurveys=T' in FISH_query() to remove from query.",
+      call. = FALSE
+      )
+  }
+  
   ################################################################################
   #print if no data found
   if(nrow(outDat)==0){
