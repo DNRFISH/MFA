@@ -7,6 +7,23 @@ suppressPackageStartupMessages(library(dplyr))
 
 con <- FISHub_connect()
 
+# 1. All CPUE estimates are valid
+# 2. Effort-level output has unique rows
+# 3. Wide and long formats are equivalent
+# 4. Survey and effort summaries are consistent
+# 5. Known CPUE value
+# 6. Multiple effort units are handled independently
+# 7. Multiple surveys do not affect individual survey CPUE
+# 8. Efforts with zero catch are explicitly represented
+# 9. Zero-catch efforts contribute to survey-level CPUE
+# 10. Missing measurements are not treated as zero catches
+# 11. Filtering by effort unit
+# 12. Filtering by gear does not change CPUE
+# 13. Filtering by species does not change CPUE
+# 14. Filtering by species and gear does not change CPUE
+# 15. Filtering by multiple species does not change CPUE
+# 16. Figures are generated successfully
+
 # Query live FISHub data
 #survey verified by JB
 catch8914 <- withCallingHandlers(
@@ -329,7 +346,7 @@ test_that("CPUE handles multiple effort units independently", {
     round(result$TotalNumberCaught / result$TotalEffort, 2)
   )
   
-  # Confirm all values - waiting for validation from AM
+  # Confirm all values - validated via email by AM
   expect_true(all(result|> filter(GearType=="BOOMSHK") |> select(N_efforts)==3))
   expect_true(all(result|> filter(GearType=="BOOMSHK") |> select(TotalNumberCaught)==14))
   expect_true(all(result|> filter(GearType=="BOOMSHK",Unit=="Minutes") |> select(TotalEffort)==30))
