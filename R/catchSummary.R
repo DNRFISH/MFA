@@ -49,19 +49,65 @@ catchSummary <- function(catchData) {
                    " different gears included in catch summary data"))
   }
   
-  outTab<-catchData%>%
-    filter(!is.na(TotalNumberCaught))%>% #remove efforts with no catches
+  #Check for potential P/A data
+  nZerosOnly <- catchData %>%
+    filter(!is.na(Species), TotalNumberCaught == 0) %>%
+    nrow()
+  
+  if (nZerosOnly > 0) {
+    warning(
+      paste0(
+        nZerosOnly,
+        " catch records have a species with zero fish reported. ",
+        "These may represent presence-only records. ",
+        "Verify interpretation of zeros before using data!"
+      ),
+      call. = FALSE
+    )
+  }
+  
+  outTab <- catchData %>%
+    filter(!is.na(TotalNumberCaught)) %>%
     mutate(w = TotalNumberCaught) %>%
     group_by(SurveyId, Species) %>%
     summarize(
-      TotalNumberCaught = sum(w, na.rm = TRUE),
-      LengthAverage = round(sum(LengthAverage * w, na.rm = TRUE) / sum(w, na.rm = TRUE),2),
-      LengthMinimum = min(LengthMinimum, na.rm = TRUE),
-      LengthMaximum = max(LengthMaximum, na.rm = TRUE),
-      N_legal = sum(N_legal, na.rm = TRUE),
+      ZeroCatch = any(w == 0),
+      TotalNumberCaught = if (ZeroCatch) NA_real_ else sum(w),
+      LengthAverage = if (ZeroCatch || all(is.na(LengthAverage))) {
+        NA_real_
+      } else {
+        round(weighted.mean(LengthAverage, w, na.rm = TRUE), 2)
+      },
+      LengthMinimum = if (ZeroCatch || all(is.na(LengthMinimum))) {
+        NA_real_
+      } else {
+        min(LengthMinimum, na.rm = TRUE)
+      },
+      LengthMaximum = if (ZeroCatch || all(is.na(LengthMaximum))) {
+        NA_real_
+      } else {
+        max(LengthMaximum, na.rm = TRUE)
+      },
+      N_legal = if (ZeroCatch || all(is.na(N_legal))) {
+        NA_real_
+      } else {
+        sum(N_legal, na.rm = TRUE)
+      },
       PctLegal = round(100 * N_legal / TotalNumberCaught, 0),
       .groups = "drop"
     )
+  
+  # Issue a single warning
+  if (any(outTab$ZeroCatch)) {
+    warning(
+      "One or more species have zero catch records indicating potential presence-only data. Summary statistics have been set to NA.",
+      call. = FALSE
+    )
+  }
+  
+  # Remove temporary flag
+  outTab <- outTab %>%
+    select(-ZeroCatch)
   
   return(outTab)
 }

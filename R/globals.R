@@ -96,5 +96,6 @@ utils::globalVariables(c(
   "N_efforts",
   "UnitName",
   "Detection",
-  "Value"
+  "Value",
+  "ZeroCatch"
 ))
