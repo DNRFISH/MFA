@@ -113,7 +113,7 @@ catch <- FISH_query(
   con,
   QueryType = "Catch",
   SurveyId = 805,
-  GearType = "SMFYKE"
+  GearType = "LMFYKE"
 )
 ```
 
@@ -123,11 +123,27 @@ limits where available; specify an alternative using
 `Special_Legal_Sizes`:
 
 ``` r
-catch <- FISH_query(
+catch_specialSize <- FISH_query(
   con,
   QueryType = "Catch",
   SurveyId = 805,
+  GearType = "LMFYKE",
   Special_Legal_Sizes = c("Largemouth Bass" = 10)
+)
+```
+
+The species filter option operates different than all other fields. It
+can be used to identify surveys that caught a specific species. It
+returns all efforts for a given survey to ensure efforts with zero
+catches are included in downstream analyses. Efforts with zero catch
+will display as NAs in the TotalNumberCaught and Species fields.
+
+``` r
+speciesCatch <- FISH_query(
+  con,
+  QueryType = "Catch",
+  Species = "Muskellunge",
+  Year=2025
 )
 ```
 
@@ -164,6 +180,16 @@ cpue <- CPUE_byGear(catchData = catch, OutputType = "Table")
 CPUE_byGear(catchData = catch, OutputType = "Figure")
 ```
 
+The default output is in “wide” format so the units align. The format
+can be modified to “long” format, which is easier for plotting and
+minimizes NAs in the table. This example shows the CPUE of the example
+query for all surveys with Muskellunge in 2025
+
+``` r
+cpue_wide <- CPUE_byGear(catchData = speciesCatch, OutputType = "Table")
+cpue_long <- CPUE_byGear(catchData = speciesCatch, OutputType = "Table",Format = "Long")
+```
+
 ### Age-length summaries
 
 `ageLengthSummary()` provides raw age-length data, summary statistics,
@@ -192,16 +218,20 @@ ageLengthSummary(
 ### Detection by year
 
 `detectionByYear()` identifies the years in which each species was
-detected in the queried catch data:
+detected in the queried catch data. Can be expored as a figure or table.
 
 ``` r
-catchData <- FISH_query(
+catchData<-FISH_query(
   con,
   QueryType = "Catch",
-  WaterBodyName = "Lake Orion"
+  WaterBodyName = "Fremont Lake"
 )
 
-detection_summary <- detectionByYear(catchData)
+detection_figure <- detectionByYear(catchData)
+
+detection_table <- detectionByYear(
+  catchData, 
+  OutputType = "Table")
 ```
 
 ### Length frequency
