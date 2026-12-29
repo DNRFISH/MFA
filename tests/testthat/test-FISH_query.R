@@ -1,15 +1,31 @@
 
 con<-FISHub_connect()
 
+# 1.FISH_query rejects invalid queries
+# 2.FISH_query works with default parameters
+# 3.FISH_query is working, filters by SurveyID for each QueryType
+# 4.FISH_query applies individual filters
+# 5.FISH_query applies multiple filters
+# 6.FISH_query handles survey with no catch
+# 7.Catch query returns the requested catch data type
+# 8.Catch query returns multiple catch data types
+# 9.Catch query returns P/A data
+# 10.FISH_query applies default legal size
+# 11.FISH_query applies special legal-size overrides to the right species
+# 12.FISH_query provides warning about catch discrepancy issues
+# 13.FISH_query provides warning about catch discrepancy issues for survey flagged as 'Updated=No'
+# 14.FISH_query does NOT provide warning about catch discrepancy issues for survey flagged as 'Updated=Yes'
+# 15.FISH_query provides warning and prompts about extra status and trends efforts
 
-test_that("FISH_query rejects invalid queries", {
+
+test_that("1.FISH_query rejects invalid queries", {
   expect_error(FISH_query(con, QueryType = "BadType"))
   expect_error(FISH_query(con, QueryType = "Survey",GearType="BadNet"))
   expect_error(FISH_query(con, QueryType = "Survey",SurveyCategory="BadCategory"))
 })
 
 
-test_that("FISH_query works with default parameters", {
+test_that("2.FISH_query works with default parameters", {
   result <- withCallingHandlers(
     FISH_query(con = con),
     warning = function(w) {
@@ -32,7 +48,7 @@ test_that("FISH_query works with default parameters", {
   ) %in% names(result)))
 })
 
-test_that("FISH_query is working, filters by SurveyID for each QueryType", {
+test_that("3.FISH_query is working, filters by SurveyID for each QueryType", {
   survey <- FISH_query(con, QueryType = "Survey",SurveyId = 1162)
   efforts <- FISH_query(con, QueryType = "Efforts",SurveyId = 1162)
   catch <- FISH_query(con, QueryType = "Catch",SurveyId = 1162)
@@ -55,7 +71,7 @@ test_that("FISH_query is working, filters by SurveyID for each QueryType", {
 })
 
 
-test_that("FISH_query applies individual filters", {
+test_that("4.FISH_query applies individual filters", {
   expect_warning(result <- FISH_query(con,QueryType = "Survey",Year = 2024),"DO NOT USE") #expected until Catch_discrepancies addressed
   expect_gt(nrow(result), 0)
   expect_true(all(result$Year == 2024))
@@ -118,7 +134,7 @@ test_that("FISH_query applies individual filters", {
 })
 
 
-test_that("FISH_query applies multiple filters", {
+test_that("5.FISH_query applies multiple filters", {
   result <- withCallingHandlers(
     FISH_query(con,QueryType = "Survey",Year = 2025,Species = "Walleye"),
     warning = function(w) {
@@ -153,7 +169,13 @@ test_that("FISH_query applies multiple filters", {
   expect_true(all(result$Species%in%c("Largemouth Bass",NA)))
 })
 
-test_that("Catch query returns the requested catch data type", {
+test_that("6.FISH_query handles survey with no catch", {
+  result <- FISH_query(con,QueryType = "Survey",SurveyId = 3380)
+  expect_equal(nrow(result),1)
+  expect_error(result <- FISH_query(con,QueryType = "Catch",SurveyId = 3380),"No data found")
+})
+
+test_that("7.Catch query returns the requested catch data type", {
   result <- FISH_query(con,QueryType = "Catch",SurveyId = 805)
   expect_true(all(result$SurveyId == 805))
   expect_true(all(result$CatchTable %in% c("InchGroup",NA))) #NAs expected if effort had no catch
@@ -163,7 +185,7 @@ test_that("Catch query returns the requested catch data type", {
   expect_true(all(result$CatchTable %in% c("ScaleEnvelope")))
 })
 
-test_that("Catch query returns multiple catch data types", {
+test_that("8.Catch query returns multiple catch data types", {
   result <- FISH_query(con,QueryType = "Catch",SurveyId = 3639)
   expect_true(all(result$CatchTable %in% c("Species","InchGroup"))) 
     
@@ -223,14 +245,14 @@ test_that("Catch query returns multiple catch data types", {
 # surveyRepeatsSubset<-surveyRepeats%>%
 #   filter(!SurveyId%in%Catch_discrepancies$SurveyId)
 
-test_that("Catch query returns P/A data", {
+test_that("9.Catch query returns P/A data", {
   expect_warning(result <- FISH_query(con,QueryType = "Catch",SurveyId = 142),"presence/absence")
   expect_true(sum(result$TotalNumberCaught == 0)==16)
   expect_true(sum(result$TotalNumberCaught > 0)==2)
   
 })
 
-test_that("FISH_query applies default legal size", {
+test_that("10.FISH_query applies default legal size", {
   result <- FISH_query(con,QueryType = "Catch",SurveyId = 805)
   LMB <- result[result$Species == "Largemouth Bass" & !is.na(result$Species), ]
   
@@ -239,7 +261,7 @@ test_that("FISH_query applies default legal size", {
   }
 })
 
-test_that("FISH_query applies special legal-size overrides to the right species", {
+test_that("11.FISH_query applies special legal-size overrides to the right species", {
   result <- FISH_query(con,QueryType = "Catch",SurveyId = 805,Special_Legal_Sizes = c("Largemouth Bass" = 10))
   
   LMB <- result[result$Species == "Largemouth Bass" & !is.na(result$Species),]
@@ -278,16 +300,24 @@ test_that("FISH_query applies special legal-size overrides to the right species"
 #   }
 # })
 
-test_that("FISH_query provides warning about catch discrepancy issues", {
+test_that("12.FISH_query provides warning about catch discrepancy issues", {
   expect_warning(FISH_query(con,QueryType = "Survey",SurveyId = 15204),"DO NOT USE")
   expect_warning(FISH_query(con,QueryType = "Efforts",SurveyId = 15204),"DO NOT USE")
   expect_warning(FISH_query(con,QueryType = "Catch",SurveyId = 15204),"DO NOT USE")
   expect_no_warning(FISH_query(con,QueryType = "Catch",SurveyId = 15222)) #was split out from a survey with a discrepancy, should be no warning
   expect_warning(FISH_query(con,QueryType = "Catch",SurveyId = 15221),"DO NOT USE")
-  
 })
 
-test_that("FISH_query provides warning and prompts about extra status and trends efforts", {
+test_that("13.FISH_query provides warning about catch discrepancy issues for survey flagged as 'Updated=No'", {
+  expect_warning(FISH_query(con,QueryType = "Survey",SurveyId = 14158),"DO NOT USE")
+})
+
+test_that("14.FISH_query does NOT provide warning about catch discrepancy issues for survey flagged as 'Updated=Yes'", {
+  result<-FISH_query(con,QueryType = "Survey",SurveyId = 11377)
+  expect_gt(nrow(result), 0)
+})
+
+test_that("15.FISH_query provides warning and prompts about extra status and trends efforts", {
   expect_warning(FISH_query(con,QueryType = "Survey",SurveyId = 2785),"DO NOT USE")
   expect_warning(result<-FISH_query(con,QueryType = "Catch",SurveyId = 2785),"DO NOT USE")
   expect_warning(result2<-FISH_query(con,QueryType = "Catch",SurveyId = 2785,SurveyCategory = "Status & Trends"),"Extra efforts removed")

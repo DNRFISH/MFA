@@ -487,10 +487,15 @@ FISH_query <- function(con,
   ##############################################################################
   ###look for catch discrepancies (see issue #17)
   ##############################################################################
+  #filter out updated discrepancies
+  Catch_discrepancies_clean<-Catch_discrepancies |> 
+    filter(Updated=="No"|is.na(Updated)) |> 
+    mutate(SurveyId=as.integer(SurveyId))
+  
   if(QueryType=="Survey"){
     catchDiscrepancy <- outDat |>
       dplyr::semi_join(
-        Catch_discrepancies,
+        Catch_discrepancies_clean,
       by = c("SurveyId"))
 
       if (nrow(catchDiscrepancy) > 0) {
@@ -506,7 +511,7 @@ FISH_query <- function(con,
     }else{
       catchDiscrepancy <- outDat |>
         dplyr::semi_join(
-          Catch_discrepancies,
+          Catch_discrepancies_clean,
           by = c("SurveyId","SurveyEffortKey")
           )|>
         select(SurveyId,SurveyEffortKey)|>

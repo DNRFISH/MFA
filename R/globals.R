@@ -97,5 +97,6 @@ utils::globalVariables(c(
   "UnitName",
   "Detection",
   "Value",
-  "ZeroCatch"
+  "ZeroCatch",
+  "Updated"
 ))

@@ -142,3 +142,5 @@ message("MFA release built successfully: ", zip_file)
 # Status_and_Trends_extra_efforts <- readr::read_csv("data-raw/Status_and_Trends_extra_efforts.csv")
 # usethis::use_data(Status_and_Trends_extra_efforts, overwrite = TRUE)
 #document data with .R file; put all the relevant data source and edit details in there
+
+# see Catch_discrepancies.R file to process/update that data table
